@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valfenda Online</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#14101f;color:#f3e9d2;margin:0;padding:16px;max-width:640px;margin:auto}
+  h1{color:#ffd76a} input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #554;margin:4px 0;width:100%;box-sizing:border-box}
+  button{background:#7a4fd0;color:#fff;border:0;cursor:pointer} button.sec{background:#333}
+  #chat{background:#1e1830;border-radius:8px;padding:10px;height:220px;overflow:auto}
+  #jogadores{color:#bfe3ff} .erro{color:#ff9a9a} .admin{color:#ffd76a;font-weight:bold}
+  canvas{background:#241b3a;border-radius:8px;width:100%}
+</style>
+</head>
+<body>
+<h1>⚔️ Valfenda Online</h1>
+<div id="loginBox">
+  <p>Entre com seu login e senha, ou crie sua conta grátis:</p>
+  <input id="login" placeholder="Login (sem espaços)" autocomplete="username">
+  <input id="senha" type="password" placeholder="Senha" autocomplete="current-password">
+  <button onclick="entrar(false)">Entrar</button>
+  <button class="sec" onclick="entrar(true)">Criar conta grátis</button>
+  <p class="erro" id="erro"></p>
+</div>
+<div id="jogoBox" style="display:none">
+  <p id="quem"></p>
+  <canvas id="mapa" width="600" height="300"></canvas>
+  <p>Use as setas ou toque nos botões para andar (teste de posição online):</p>
+  <button onclick="andar(0,-20)">⬆️</button>
+  <button onclick="andar(-20,0)">⬅️</button>
+  <button onclick="andar(20,0)">➡️</button>
+  <button onclick="andar(0,20)">⬇️</button>
+  <p id="jogadores"></p>
+  <div id="chat"></div>
+  <input id="msg" placeholder="Escreva no chat e aperte Enter">
+</div>
+<script>
+let ws=null, eu=null, jogadores={};
+async function entrar(criar){
+  const login=document.getElementById('login').value.trim();
+  const password=document.getElementById('senha').value;
+  const r=await fetch(criar?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password})});
+  const j=await r.json();
+  if(!r.ok){document.getElementById('erro').textContent=j.erro||'Erro ao entrar.';return;}
+  eu={login:j.login,role:j.role,...j.player};
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('jogoBox').style.display='block';
+  document.getElementById('quem').innerHTML='Você é <b>'+eu.name+'</b>'+(eu.role==='admin'?' <span class="admin">(Administrador 👑)</span>':' (player)');
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(proto+'://'+location.host+'/ws?token='+j.token);
+  ws.onmessage=(e)=>{const m=JSON.parse(e.data);
+    if(m.tipo==='bem-vindo'){m.jogadores.forEach(p=>jogadores[p.login]=p);desenhar();}
+    if(m.tipo==='entrou'||m.tipo==='posicao'){jogadores[m.jogador.login]=m.jogador;desenhar();}
+    if(m.tipo==='saiu'){delete jogadores[m.login];desenhar();}
+    if(m.tipo==='chat'){const c=document.getElementById('chat');c.innerHTML+='<div><b>'+m.de+':</b> '+m.texto.replace(/</g,'&lt;')+'</div>';c.scrollTop=c.scrollHeight;}
+  };
+}
+function andar(dx,dy){eu.x+=dx;eu.y+=dy;jogadores[eu.login]={...eu};desenhar();
+  if(ws&&ws.readyState===1)ws.send(JSON.stringify({tipo:'posicao',x:eu.x,y:eu.y,name:eu.name,level:eu.level,class:eu.class}));}
+document.addEventListener('keydown',e=>{if(!eu)return;
+  if(e.key==='ArrowUp')andar(0,-20);if(e.key==='ArrowDown')andar(0,20);
+  if(e.key==='ArrowLeft')andar(-20,0);if(e.key==='ArrowRight')andar(20,0);});
+document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&ws){
+  ws.send(JSON.stringify({tipo:'chat',texto:e.target.value}));e.target.value='';}});
+function desenhar(){const c=document.getElementById('mapa'),g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  const lista=Object.values(jogadores);
+  document.getElementById('jogadores').textContent='Online agora: '+lista.map(p=>p.name+' (Nv '+p.level+')').join(', ');
+  lista.forEach(p=>{const x=(p.x%600+600)%600,y=(p.y%300+300)%300;
+    g.fillStyle=p.role==='admin'?'#ffd76a':'#7fd0ff';g.beginPath();g.arc(x,y,9,0,7);g.fill();
+    g.fillStyle='#fff';g.font='12px sans-serif';g.fillText(p.name,x-14,y-14);});}
+</script>
+</body>
+</html>
