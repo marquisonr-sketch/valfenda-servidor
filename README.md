@@ -12,8 +12,14 @@ outros jogadores no mesmo mundo. Ele já traz:
   `/anuncio mensagem`, `/jogadores`, `/expulsar login`.
 - **Jogo completo** em `public/index.html`: ao abrir o link e entrar com
   login/senha, o Valfenda abre conectado ao servidor.
-- **Outros jogadores no mundo**: selo de presença, marcador com nome/level de
-  quem está perto e chat real em MENU → 🌟 Mundo Vivo → Chat.
+- **Outros jogadores no mundo**: selo de presença, **personagem 3D completo**
+  de quem está perto (classe, sexo, cabelo, pele, capa, barba, arma e faixa
+  de level), nome/HP, **aviso quando alguém entra/sai**, **botão 💬 de chat
+  na tela** (com contador de mensagens) e chat real em MENU → 🌟 Mundo Vivo.
+- **PvP online sincronizado**: atacar perto de outro jogador manda o golpe
+  para o servidor, que valida distância, cidade segura (sem PvP dentro das
+  cidades), ritmo e teto de dano; HP, vitória/derrota e renascimento em
+  Aurora são sincronizados. Mobs/chefões continuam locais em cada aparelho.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
@@ -81,12 +87,14 @@ Você vai precisar de duas contas grátis: **GitHub** (guarda os arquivos) e
 ## Limites honestos do plano grátis
 - **O servidor “dorme”** depois de ~15 minutos sem ninguém jogando. A primeira
   pessoa a abrir o link espera cerca de 1 minuto ele acordar. Depois fica normal.
-- **Contas podem se perder** quando o servidor gratuito reinicia/dorme, porque
-  os arquivos locais são apagados. Para as contas ficarem permanentes sem pagar:
-  crie um banco grátis em **upstash.com** (Redis), copie a *REST URL* e o
-  *REST TOKEN* e adicione no Render as variáveis `UPSTASH_REDIS_REST_URL` e
-  `UPSTASH_REDIS_REST_TOKEN`. O servidor passa a guardar as contas lá.
-  (Me peça ajuda nessa parte quando chegar lá.)
+- **Salvamento permanente (preparado, falta só ligar)**: sem banco externo,
+  contas/saves podem se perder quando o Render Free reinicia. O servidor já
+  vem pronto para o **Upstash Redis grátis**: crie um banco em **upstash.com**,
+  copie a *REST URL* e o *REST TOKEN* e adicione no Render (Environment) as
+  variáveis `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`, depois
+  faça deploy de novo. Confira em `/health`: deve mostrar
+  `"persistencia":"upstash"` (antes mostra `"local-temporaria"`).
+  Nunca coloque esses valores no GitHub nem mande para ninguém.
 - É um servidor simples para começar e testar com amigos — não aguenta
   milhares de jogadores ao mesmo tempo. Isso a gente melhora depois.
 

@@ -63,7 +63,7 @@ function createAccount(login, password, role) {
   accounts[login] = {
     salt, hash: hashPassword(password, salt), role: role || 'player',
     createdAt: new Date().toISOString(),
-    player: { name: login, class: 'Guerreiro', hero: 'warrior', level: 1, x: 480, y: 490, z: 0, dirx: 0, diry: 1, hp: 100, maxHp: 100 },
+    player: { name: login, class: 'Guerreiro', hero: 'warrior', level: 1, x: 480, y: 490, z: 0, dirx: 0, diry: 1, hp: 100, maxHp: 100, sex: 'male', hairStyle: 0, hairColor: '', skin: '', cape: '', beard: '', weapon: 'sword', pvpKills: 0, pvpDeaths: 0 },
     save: null, saveUpdatedAt: 0,
   };
   saveAccounts();
@@ -117,7 +117,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
   if (url.pathname === '/health') {
-    return sendJson(res, 200, { ok: true, jogo: 'Valfenda', online: clients.size, contas: Object.keys(accounts).length });
+    return sendJson(res, 200, { ok: true, jogo: 'Valfenda', online: clients.size, contas: Object.keys(accounts).length, persistencia: (UPSTASH_URL && UPSTASH_TOKEN) ? 'upstash' : 'local-temporaria' });
   }
   if (url.pathname === '/api/register' && req.method === 'POST') {
     const { login, password } = await readBody(req);
@@ -199,7 +199,7 @@ function broadcast(obj, except) {
   for (const [socket] of clients) if (socket !== except) wsSend(socket, obj);
 }
 function publicPlayer(c) {
-  return { login: c.login, role: c.role, name: c.player.name, class: c.player.class, hero: c.player.hero, level: c.player.level, x: c.player.x, y: c.player.y, z: c.player.z, dirx: c.player.dirx, diry: c.player.diry, hp: c.player.hp, maxHp: c.player.maxHp };
+  const q=c.player; return { login: c.login, role: c.role, name: q.name, class: q.class, hero: q.hero, level: q.level, x: q.x, y: q.y, z: q.z, dirx: q.dirx, diry: q.diry, hp: q.hp, maxHp: q.maxHp, sex: q.sex||'', hairStyle: q.hairStyle||0, hairColor: q.hairColor||'', skin: q.skin||'', cape: q.cape||'', beard: q.beard||'', weapon: q.weapon||'sword', pvpKills: q.pvpKills||0, pvpDeaths: q.pvpDeaths||0 };
 }
 function playerList() { return [...clients.values()].map(publicPlayer); }
 
@@ -215,7 +215,7 @@ server.on('upgrade', (req, socket) => {
   for (const [oldSocket, oldClient] of clients) {
     if (oldClient.login === login) { wsSend(oldSocket, { tipo: 'chat', de: 'Valfenda', texto: 'Sua conta entrou em outro aparelho.' }); oldSocket.end(); }
   }
-  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0, lastPos: 0 };
+  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0 };
   clients.set(socket, client);
   wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList() });
   broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
@@ -253,7 +253,8 @@ server.on('upgrade', (req, socket) => {
     accounts[login].player = { ...client.player };
     saveAccounts();
     clients.delete(socket);
-    broadcast({ tipo: 'saiu', login });
+    broadcast({ tipo: 'saiu', login, nome: client.player.name });
+    broadcast({ tipo: 'chat', de: 'Valfenda', texto: `${client.player.name} saiu do jogo.` });
   };
   socket.on('close', leave);
   socket.on('error', leave);
@@ -275,7 +276,50 @@ function handleMessage(socket, client, msg) {
     client.player.dirx = num(msg.dirx, 1); client.player.diry = num(msg.diry, 1);
     if (msg.maxHp) client.player.maxHp = Math.max(1, Math.min(100000, Number(msg.maxHp) || 100));
     if (msg.hp != null) client.player.hp = Math.max(0, Math.min(client.player.maxHp || 100, Number(msg.hp) || 0));
+    const hex = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v) : '';
+    if (msg.sex === 'male' || msg.sex === 'female') client.player.sex = msg.sex;
+    if (msg.hairStyle != null) client.player.hairStyle = Math.max(0, Math.min(12, Number(msg.hairStyle) || 0));
+    if (msg.hairColor !== undefined) client.player.hairColor = hex(msg.hairColor);
+    if (msg.skin !== undefined) client.player.skin = hex(msg.skin);
+    if (msg.cape !== undefined) client.player.cape = msg.cape === 'none' ? 'none' : hex(msg.cape);
+    if (msg.beard !== undefined) client.player.beard = String(msg.beard || '').slice(0, 20);
+    if (msg.weapon) client.player.weapon = String(msg.weapon).slice(0, 20);
     broadcast({ tipo: 'posicao', jogador: publicPlayer(client) }, socket);
+  } else if (msg.tipo === 'ataque') {
+    // PvP validado no servidor: distância, cidade segura, ritmo e teto de dano.
+    const nowAtk = Date.now();
+    if (nowAtk - client.lastAttack < 380) return;
+    client.lastAttack = nowAtk;
+    const alvoLogin = String(msg.alvo || '').toLowerCase();
+    let alvoSocket = null, alvo = null;
+    for (const [s2, c2] of clients) if (c2.login === alvoLogin) { alvoSocket = s2; alvo = c2; }
+    const poder = ['light','heavy','special'].includes(msg.poder) ? msg.poder : 'light';
+    broadcast({ tipo: 'ataque-visual', de: client.login, nome: client.player.name, poder }, socket);
+    if (!alvo || alvo === client) return;
+    const dist = Math.hypot(client.player.x - alvo.player.x, client.player.y - alvo.player.y);
+    const alcance = poder === 'special' ? 820 : 460;
+    const cidades = [[480,380],[480,1280],[3000,1280],[4120,380],[5520,380],[5520,1280]];
+    const naCidade = (q) => cidades.some(([cx,cy]) => Math.abs(q.x-cx) < 350 && Math.abs(q.y-cy) < 305);
+    if (dist > alcance || naCidade(client.player) || naCidade(alvo.player)) {
+      return wsSend(socket, { tipo: 'pvp-recusado', motivo: dist > alcance ? 'longe' : 'cidade-segura' });
+    }
+    const teto = 12 + (client.player.level || 1) * 4 + (poder === 'heavy' ? 30 : poder === 'special' ? 55 : 0);
+    const dano = Math.max(1, Math.min(teto, Math.round(Number(msg.dano) || teto * 0.6)));
+    alvo.player.hp = Math.max(0, (alvo.player.hp || alvo.player.maxHp || 100) - dano);
+    const morreu = alvo.player.hp <= 0;
+    if (morreu) {
+      client.player.pvpKills = (client.player.pvpKills || 0) + 1;
+      alvo.player.pvpDeaths = (alvo.player.pvpDeaths || 0) + 1;
+      alvo.player.hp = alvo.player.maxHp || 100;
+      alvo.player.x = 480; alvo.player.y = 490; // renasce em Aurora
+      accounts[client.login].player = { ...client.player };
+      accounts[alvo.login].player = { ...alvo.player };
+      saveAccounts();
+      broadcast({ tipo: 'chat', de: '⚔️ PvP', texto: `${client.player.name} venceu ${alvo.player.name} no PvP!` });
+    }
+    wsSend(alvoSocket, { tipo: 'dano-pvp', de: client.login, nome: client.player.name, dano, poder, hp: alvo.player.hp, maxHp: alvo.player.maxHp, morreu, x: alvo.player.x, y: alvo.player.y });
+    wsSend(socket, { tipo: 'acerto-pvp', alvo: alvo.login, nome: alvo.player.name, dano, hp: alvo.player.hp, maxHp: alvo.player.maxHp, morreu });
+    broadcast({ tipo: 'posicao', jogador: publicPlayer(alvo) }, alvoSocket);
   } else if (msg.tipo === 'salvar') {
     accounts[client.login].player = { ...client.player };
     saveAccounts();
