@@ -1,0 +1,265 @@
+// Servidor online do Valfenda — Node.js puro, sem dependências.
+// Login/senha grátis, contas salvas, Administrador (dono), presença/posição e chat.
+// Rode: npm start   (porta pela variável PORT, padrão 3000)
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_LOGIN = (process.env.ADMIN_LOGIN || 'admin').toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ''; // defina na hospedagem, nunca no código
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
+// Opcional: persistência externa gratuita (Upstash Redis REST) para as contas
+// não se perderem quando a hospedagem gratuita reiniciar o servidor.
+const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL || '';
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+// ---------- Contas ----------
+let accounts = {}; // login -> {salt, hash, role, createdAt, player:{name,class,level,x,y,z}}
+const sessions = new Map(); // tokenHash -> login
+
+async function loadAccounts() {
+  if (UPSTASH_URL && UPSTASH_TOKEN) {
+    try {
+      const r = await fetch(`${UPSTASH_URL}/get/valfenda:accounts`, {
+        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
+      });
+      const j = await r.json();
+      if (j && j.result) { accounts = JSON.parse(j.result); console.log('Contas carregadas do Upstash.'); return; }
+    } catch (e) { console.error('Upstash (leitura):', e.message); }
+  }
+  try { accounts = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8')); }
+  catch { accounts = {}; }
+}
+let saveTimer = null;
+function saveAccounts() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    if (UPSTASH_URL && UPSTASH_TOKEN) {
+      try {
+        await fetch(`${UPSTASH_URL}/set/valfenda:accounts`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, 'Content-Type': 'text/plain' },
+          body: JSON.stringify(accounts),
+        });
+        return;
+      } catch (e) { console.error('Upstash (escrita):', e.message); }
+    }
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+    } catch (e) { console.error('Salvar contas:', e.message); }
+  }, 300);
+}
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+function createAccount(login, password, role) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  accounts[login] = {
+    salt, hash: hashPassword(password, salt), role: role || 'player',
+    createdAt: new Date().toISOString(),
+    player: { name: login, class: 'Guerreiro', level: 1, x: 480, y: 380, z: 0 },
+  };
+  saveAccounts();
+}
+function checkPassword(login, password) {
+  const a = accounts[login];
+  if (!a) return false;
+  const h = Buffer.from(hashPassword(password, a.salt), 'hex');
+  const stored = Buffer.from(a.hash, 'hex');
+  return h.length === stored.length && crypto.timingSafeEqual(h, stored);
+}
+function newSession(login) {
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(crypto.createHash('sha256').update(token).digest('hex'), login);
+  return token;
+}
+function loginFromToken(token) {
+  if (!token) return null;
+  return sessions.get(crypto.createHash('sha256').update(token).digest('hex')) || null;
+}
+const validLogin = (s) => /^[a-z0-9_.-]{3,24}$/.test(s);
+
+// ---------- HTTP ----------
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 16384) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
+  });
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization' });
+    return res.end();
+  }
+  if (url.pathname === '/health') {
+    return sendJson(res, 200, { ok: true, jogo: 'Valfenda', online: clients.size, contas: Object.keys(accounts).length });
+  }
+  if (url.pathname === '/api/register' && req.method === 'POST') {
+    const { login, password } = await readBody(req);
+    const l = String(login || '').trim().toLowerCase();
+    if (!validLogin(l)) return sendJson(res, 400, { erro: 'Login inválido: use 3 a 24 letras/números, sem espaços.' });
+    if (l === ADMIN_LOGIN) return sendJson(res, 403, { erro: 'Esse login é do Administrador.' });
+    if (!password || String(password).length < 4) return sendJson(res, 400, { erro: 'Senha muito curta: mínimo 4 caracteres.' });
+    if (accounts[l]) return sendJson(res, 409, { erro: 'Esse login já existe. Entre com sua senha.' });
+    createAccount(l, String(password), 'player');
+    return sendJson(res, 201, { ok: true, token: newSession(l), login: l, role: 'player', player: accounts[l].player });
+  }
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    const { login, password } = await readBody(req);
+    const l = String(login || '').trim().toLowerCase();
+    if (!accounts[l] || !checkPassword(l, String(password || ''))) {
+      return sendJson(res, 401, { erro: 'Login ou senha errados.' });
+    }
+    return sendJson(res, 200, { ok: true, token: newSession(l), login: l, role: accounts[l].role, player: accounts[l].player });
+  }
+  // Arquivos estáticos da pasta public/ (a página do jogo)
+  let file = url.pathname === '/' ? '/index.html' : url.pathname;
+  const full = path.normalize(path.join(__dirname, 'public', file));
+  if (!full.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end('Proibido'); }
+  fs.readFile(full, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Não encontrado'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream' });
+    res.end(data);
+  });
+});
+
+// ---------- WebSocket (implementação mínima, só texto) ----------
+const clients = new Map(); // socket -> {login, role, player, lastChat}
+function wsAcceptKey(key) {
+  return crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+}
+function wsSend(socket, obj) {
+  const payload = Buffer.from(JSON.stringify(obj));
+  let header;
+  if (payload.length < 126) { header = Buffer.from([0x81, payload.length]); }
+  else if (payload.length < 65536) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(payload.length, 2); }
+  else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeBigUInt64BE(BigInt(payload.length), 2); }
+  try { socket.write(Buffer.concat([header, payload])); } catch { /* socket fechado */ }
+}
+function broadcast(obj, except) {
+  for (const [socket] of clients) if (socket !== except) wsSend(socket, obj);
+}
+function publicPlayer(c) {
+  return { login: c.login, role: c.role, name: c.player.name, class: c.player.class, level: c.player.level, x: c.player.x, y: c.player.y, z: c.player.z };
+}
+function playerList() { return [...clients.values()].map(publicPlayer); }
+
+server.on('upgrade', (req, socket) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname !== '/ws') { socket.destroy(); return; }
+  const login = loginFromToken(url.searchParams.get('token'));
+  if (!login || !accounts[login]) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return; }
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    `Sec-WebSocket-Accept: ${wsAcceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`
+  );
+  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0 };
+  clients.set(socket, client);
+  wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList() });
+  broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
+  broadcast({ tipo: 'chat', de: 'Valfenda', texto: `${client.player.name} entrou no jogo.` }, socket);
+
+  let buffer = Buffer.alloc(0);
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    for (;;) {
+      if (buffer.length < 2) return;
+      const opcode = buffer[0] & 0x0f;
+      const masked = (buffer[1] & 0x80) !== 0;
+      let len = buffer[1] & 0x7f;
+      let offset = 2;
+      if (len === 126) { if (buffer.length < 4) return; len = buffer.readUInt16BE(2); offset = 4; }
+      else if (len === 127) { if (buffer.length < 10) return; len = Number(buffer.readBigUInt64BE(2)); offset = 10; }
+      if (len > 65536) { socket.destroy(); return; }
+      const maskLen = masked ? 4 : 0;
+      if (buffer.length < offset + maskLen + len) return;
+      let payload = buffer.subarray(offset + maskLen, offset + maskLen + len);
+      if (masked) {
+        const mask = buffer.subarray(offset, offset + 4);
+        payload = Buffer.from(payload.map((b, i) => b ^ mask[i % 4]));
+      }
+      buffer = buffer.subarray(offset + maskLen + len);
+      if (opcode === 0x8) { socket.end(); return; }        // fechar
+      if (opcode === 0x9) { try { socket.write(Buffer.from([0x8a, 0])); } catch {} continue; } // ping->pong
+      if (opcode !== 0x1) continue;                          // só texto
+      let msg; try { msg = JSON.parse(payload.toString('utf8')); } catch { continue; }
+      handleMessage(socket, client, msg);
+    }
+  });
+  const leave = () => {
+    if (!clients.has(socket)) return;
+    accounts[login].player = { ...client.player };
+    saveAccounts();
+    clients.delete(socket);
+    broadcast({ tipo: 'saiu', login });
+  };
+  socket.on('close', leave);
+  socket.on('error', leave);
+});
+
+function handleMessage(socket, client, msg) {
+  if (msg.tipo === 'posicao') {
+    const num = (v, max) => Math.max(-max, Math.min(max, Number(v) || 0));
+    client.player.x = num(msg.x, 100000);
+    client.player.y = num(msg.y, 100000);
+    client.player.z = num(msg.z, 10000);
+    if (msg.name) client.player.name = String(msg.name).slice(0, 24);
+    if (msg.class) client.player.class = String(msg.class).slice(0, 24);
+    if (msg.level) client.player.level = Math.max(1, Math.min(100, Number(msg.level) || 1));
+    broadcast({ tipo: 'posicao', jogador: publicPlayer(client) }, socket);
+  } else if (msg.tipo === 'salvar') {
+    accounts[client.login].player = { ...client.player };
+    saveAccounts();
+    wsSend(socket, { tipo: 'salvo' });
+  } else if (msg.tipo === 'chat') {
+    const now = Date.now();
+    if (now - client.lastChat < 700) return; // anti-spam simples
+    client.lastChat = now;
+    const texto = String(msg.texto || '').slice(0, 240).trim();
+    if (!texto) return;
+    if (texto.startsWith('/') && client.role === 'admin') {
+      const [cmd, ...rest] = texto.slice(1).split(' ');
+      if (cmd === 'anuncio') return broadcast({ tipo: 'chat', de: '📣 Administrador', texto: rest.join(' ') });
+      if (cmd === 'jogadores') return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: 'Online: ' + playerList().map((p) => p.name).join(', ') });
+      if (cmd === 'expulsar') {
+        const alvo = (rest[0] || '').toLowerCase();
+        for (const [s, c] of clients) if (c.login === alvo && c.role !== 'admin') { wsSend(s, { tipo: 'chat', de: 'Valfenda', texto: 'Você foi expulso pelo Administrador.' }); s.end(); }
+        return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: `Expulsando ${alvo}...` });
+      }
+    }
+    broadcast({ tipo: 'chat', de: client.player.name, role: client.role, texto });
+  }
+}
+
+// ---------- Início ----------
+loadAccounts().then(() => {
+  if (ADMIN_PASSWORD) {
+    if (!accounts[ADMIN_LOGIN]) createAccount(ADMIN_LOGIN, ADMIN_PASSWORD, 'admin');
+    else if (!checkPassword(ADMIN_LOGIN, ADMIN_PASSWORD)) {
+      // Senha do dono mudou na hospedagem: atualiza a conta do Administrador.
+      const salt = crypto.randomBytes(16).toString('hex');
+      accounts[ADMIN_LOGIN].salt = salt;
+      accounts[ADMIN_LOGIN].hash = hashPassword(ADMIN_PASSWORD, salt);
+      accounts[ADMIN_LOGIN].role = 'admin';
+      saveAccounts();
+    }
+    console.log(`Administrador pronto: login "${ADMIN_LOGIN}" (senha definida na hospedagem).`);
+  } else {
+    console.log('AVISO: ADMIN_PASSWORD não definida — nenhuma conta de Administrador ainda.');
+  }
+  server.listen(PORT, '0.0.0.0', () => console.log(`Valfenda online na porta ${PORT}`));
+});
