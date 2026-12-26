@@ -1,7 +1,7 @@
 # ⚔️ Valfenda — Servidor Online (grátis)
 
-Este pacote é o **passo 1** para o Valfenda ficar online de verdade, com outros
-jogadores no mesmo mundo. Ele já traz:
+Este pacote traz o **jogo Valfenda completo ligado ao servidor online**, com
+outros jogadores no mesmo mundo. Ele já traz:
 
 - **Login e senha grátis** — qualquer pessoa cria a conta na tela inicial.
 - **Contas salvas** (senha guardada com criptografia, nunca em texto puro).
@@ -10,11 +10,20 @@ jogadores no mesmo mundo. Ele já traz:
 - **Presença e posição** dos jogadores em tempo real (WebSocket).
 - **Chat** de todos, com comandos do Administrador:
   `/anuncio mensagem`, `/jogadores`, `/expulsar login`.
-- Página de teste em `public/index.html` (login, mapa de presença e chat).
-- `public/cliente-online.js` — arquivo para ligar o jogo Valfenda neste servidor.
+- **Jogo completo** em `public/index.html`: ao abrir o link e entrar com
+  login/senha, o Valfenda abre conectado ao servidor.
+- **Outros jogadores no mundo**: selo de presença, marcador com nome/level de
+  quem está perto e chat real em MENU → 🌟 Mundo Vivo → Chat.
+- **Progresso na conta**: o save sobe para o servidor e continua em outro
+  aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
+- `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
+- `ferramentas/gerar-jogo-online.py` — regenera o jogo online a partir de uma
+  nova exportação do Valfenda.
 
-> ⚠️ **Ainda NÃO está online.** Este pacote precisa ser colocado numa hospedagem
-> (passo a passo abaixo). Só depois disso o link funciona para outros players.
+> ⚠️ **Atualização:** se o servidor antigo já está no Render, basta enviar os
+> arquivos atualizados para o GitHub (principalmente `server.js`,
+> `public/index.html` e `public/cliente-online.js`) e esperar o Render ficar
+> **Live** de novo. Não precisa criar outro serviço nem trocar a senha.
 
 ---
 
@@ -58,12 +67,12 @@ Você vai precisar de duas contas grátis: **GitHub** (guarda os arquivos) e
    `https://valfenda.onrender.com`. **Esse é o link para compartilhar!**
 
 ### Parte 3 — Testar
-1. Abra o link no seu celular: aparece a tela **Valfenda Online**.
+1. Abra o link no seu celular: aparece a tela inicial do **jogo Valfenda**.
 2. Entre com login `admin` e a senha que você definiu → você entra como
-   **Administrador 👑**.
+   **Administrador 👑** e toca em **JOGAR**.
 3. Peça para um amigo abrir o mesmo link, tocar em **Criar conta grátis**,
-   inventar login/senha e entrar → ele entra como player normal, aparece no
-   mapa de presença e vocês conversam no chat.
+   inventar login/senha e entrar → ele entra como player normal. Vocês se
+   veem pelo selo 🌐 Online, pelo marcador no mundo e conversam no chat.
 4. Para conferir se o servidor está vivo, abra `SEU-LINK/health`
    (deve mostrar `"ok": true`).
 
@@ -90,7 +99,10 @@ Depois abra `http://localhost:3000`.
 
 ## Arquivos
 - `server.js` — o servidor (Node puro, sem dependências para instalar).
-- `public/index.html` — página de teste: login, presença/posição e chat.
-- `public/cliente-online.js` — integração para o jogo Valfenda usar este servidor.
+- `public/index.html` — jogo Valfenda completo ligado ao servidor (~4,7 MB;
+  o servidor entrega comprimido em gzip, ~2,4 MB).
+- `public/cliente-online.js` — presença, posição, chat, reconexão e save.
+- `ferramentas/gerar-jogo-online.py` — atualiza o jogo online a partir do
+  HTML exportado mais novo do Valfenda.
 - `render.yaml` — configuração pronta para o Render.
 - `.env.example` — exemplo das variáveis (sem senhas reais).
