@@ -5174,13 +5174,86 @@
   }
 
   /* ===== Valfenda Online: servidor real (login, presença, posição, chat) ===== */
-  var onlinePlayers = {}, onlineLastPos = 0, onlineLastX = null, onlineLastY = null;
+  var onlinePlayers = {}, onlineActors = {}, onlineLastPos = 0, onlineLastX = null, onlineLastY = null;
+  function onlineActor(j) {
+    var a = onlineActors[j.login];
+    if (!a) {
+      a = { type: j.hero || "warrior", name: j.name || j.login, level: j.level || 1,
+        x: j.x || 0, y: j.y || 0, tx: j.x || 0, ty: j.y || 0, homeX: j.x || 0, homeY: j.y || 0,
+        facing: 1, dirx: j.dirx || 0, diry: j.diry || 1,
+        viewAngle: Math.atan2(j.diry || 1, j.dirx || 0), targetAngle: Math.atan2(j.diry || 1, j.dirx || 0),
+        scale: 1, walkPhase: Math.random() * 6, walkBlend: 0, gaitAmp: 0, moving: 0,
+        onGround: true, blocking: false, attack: null, hitstun: 0, flash: 0, dead: false,
+        deathT: 0, dashT: 0, invulnT: 0, isPlayer: false, isOnlinePlayer: true, noCustom: false,
+        weapon: j.weapon || (HEROES[j.hero] && HEROES[j.hero].weapon) || "sword",
+        hp: j.hp, maxHp: j.maxHp, onlineLogin: j.login, onlineRole: j.role };
+      onlineActors[j.login] = a;
+    }
+    a.type = HEROES[j.hero] ? j.hero : a.type;
+    a.name = j.name || a.name; a.level = j.level || a.level;
+    a.tx = j.x; a.ty = j.y;
+    if (Math.abs(a.x - j.x) > 900 || Math.abs(a.y - j.y) > 900) { a.x = j.x; a.y = j.y; }
+    a.dirx = j.dirx || a.dirx; a.diry = j.diry || a.diry;
+    a.viewAngle = Math.atan2(a.diry, a.dirx); a.targetAngle = a.viewAngle;
+    a.hp = j.hp; a.maxHp = j.maxHp; a.onlineRole = j.role;
+    a.weapon = j.weapon || a.weapon;
+    a.onlineAppearance = { sex: j.sex, hairStyle: j.hairStyle, hairColor: j.hairColor,
+      skin: j.skin, cape: j.cape, beard: j.beard };
+    var appKey = [a.type, a.level, j.sex, j.hairStyle, j.hairColor, j.skin, j.cape, j.beard, a.weapon].join("|");
+    if (a.onlineAppKey && a.onlineAppKey !== appKey && typeof G3 !== "undefined" && G3.actors && G3.actors.get(a)) {
+      g3DisposeGroup(G3.actors.get(a).group); G3.actors.delete(a);
+    }
+    a.onlineAppKey = appKey;
+    return a;
+  }
+  function onlineSyncActors(dt) {
+    Object.keys(onlineActors).forEach(function (login) {
+      var a = onlineActors[login], j = onlinePlayers[login];
+      if (!j) { delete onlineActors[login]; return; }
+      var dx = a.tx - a.x, dy = a.ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
+      var step = Math.min(d, Math.max(260 * (dt || 0.016), d * 0.22));
+      if (d > 2) { a.x += dx / d * step; a.y += dy / d * step; a.walkBlend = Math.min(1, a.walkBlend + 0.12); a.walkPhase += (dt || 0.016) * 9; a.moving = 1; }
+      else { a.walkBlend = Math.max(0, a.walkBlend - 0.1); a.moving = 0; }
+      if (a.attack) { a.attack.t += dt || 0.016; if (a.attack.t > (ATTACKS[a.attack.type] ? ATTACKS[a.attack.type].dur : 0.45)) a.attack = null; }
+      if (a.flash > 0) a.flash -= dt || 0.016;
+      if (a.hitstun > 0) a.hitstun -= dt || 0.016;
+    });
+  }
   function onlineConnect(token, login, role) {
     if (!window.ValfendaOnline) return;
     ValfendaOnline.conectar(token, {
-      aoEntrarJogador: function (j) { if (j && j.login !== login) onlinePlayers[j.login] = j; },
-      aoMoverJogador: function (j) { if (j && j.login !== login) onlinePlayers[j.login] = j; },
-      aoSairJogador: function (quem) { delete onlinePlayers[quem]; },
+      aoEntrarJogador: function (j) { if (j && j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); } },
+      aoMoverJogador: function (j) { if (j && j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); } },
+      aoSairJogador: function (quem) { delete onlinePlayers[quem]; delete onlineActors[quem]; },
+      aoAbrirChat: function () {
+        try { if (typeof openMundo === "function") openMundo("chat"); } catch (e) {}
+        var inp = document.querySelector("#mundoChatInput, .mundo-chat input, input[placeholder*='chat' i]");
+        if (inp) setTimeout(function () { inp.focus(); }, 250);
+      },
+      aoPvP: function (m) {
+        if (!m || !player) return;
+        if (m.tipo === "ataque-visual" && onlineActors[m.de]) {
+          var at = onlineActors[m.de];
+          at.attack = { type: m.poder || "light", t: 0, dur: 0.45, hasHit: true, spawned: true, swung: true, weapon: at.weapon };
+        } else if (m.tipo === "dano-pvp") {
+          player.hp = Math.max(1, m.morreu ? player.maxHp : m.hp);
+          player.flash = 0.25; player.hitstun = 0.18;
+          floater(player.x, player.y - 70, "-" + m.dano + " PvP", "#f87171", true);
+          novChat("geral", "⚔️ PvP", (m.nome || "Um jogador") + " te acertou (-" + m.dano + " HP).", "sys");
+          if (m.morreu) {
+            announce("VOCÊ CAIU NO PVP", (m.nome || "Um jogador") + " venceu. Você renasceu em Aurora.", 2.6);
+            placeEntitySafe(player, 480, 490); player.hp = player.maxHp;
+          }
+          refreshUtility();
+        } else if (m.tipo === "acerto-pvp") {
+          var alvo = onlineActors[m.alvo];
+          if (alvo) { alvo.hp = m.hp; alvo.maxHp = m.maxHp; alvo.flash = 0.25; alvo.hitstun = 0.18;
+            floater(alvo.x, alvo.y - 70, "-" + m.dano, "#fde68a", true); }
+          if (m.morreu) announce("VITÓRIA NO PVP!", "Você venceu " + (m.nome || "o jogador") + ".", 2.4);
+        } else if (m.tipo === "pvp-recusado") {
+          floater(player.x, player.y - 70, m.motivo === "cidade-segura" ? "Cidade segura: sem PvP" : "Alvo longe demais", "#bae6fd");
+        }
+      },
       aoChat: function (de, texto, chatRole, deLogin) {
         if (deLogin && deLogin === login) return; /* a própria mensagem já entrou */
         novChat("geral", de || "Valfenda", texto || "", chatRole === "admin" ? "sys" : "npc");
@@ -5199,30 +5272,40 @@
       class: (HEROES[selectedHero] && HEROES[selectedHero].role) || selectedHero,
       hero: selectedHero, level: player.level || 1,
       dirx: player.dirx || 0, diry: player.diry || 1,
-      hp: Math.round(player.hp || 0), maxHp: Math.round(player.maxHp || 100)
+      hp: Math.round(player.hp || 0), maxHp: Math.round(player.maxHp || 100),
+      sex: charSex, hairStyle: hairStyle, hairColor: hairColorChoice || "",
+      skin: skinToneChoice || "", cape: capeColorChoice || "", beard: beardStyle || "",
+      weapon: weaponKindOf(player)
     });
   }
   function drawOnlinePlayers() {
     if (!player || state === "menu") return;
-    Object.keys(onlinePlayers).forEach(function (login) {
-      var j = onlinePlayers[login];
-      if (!j || typeof j.x !== "number" || typeof j.y !== "number") return;
-      if (dist2(player.x, player.y, j.x, j.y) > 1700) return;
-      var pp = projPoint(j.x, j.y);
-      if (!pp || pp.x < -180 || pp.x > W + 180 || pp.y < -180 || pp.y > H + 180) return;
-      var bob = Math.sin(time * 4 + j.x * 0.01) * 3;
-      ctx.save();
-      ctx.textAlign = "center";
-      /* marcador do jogador real: anel, corpo simples e nome/level */
-      ctx.globalAlpha = 0.35; circ(pp.x, pp.y + 16, 24, j.role === "admin" ? "#facc15" : "#38bdf8"); ctx.globalAlpha = 1;
-      circ(pp.x, pp.y - 34 + bob, 13, "#f2c79b");
-      rrect(pp.x - 13, pp.y - 22 + bob, 26, 38, 10, j.role === "admin" ? "#7f1d1d" : "#1d4ed8", "rgba(255,255,255,.75)");
-      ctx.font = "900 15px Rajdhani, sans-serif";
-      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(8,14,16,0.88)"; ctx.lineJoin = "round";
+    onlineSyncActors(0.016);
+    Object.keys(onlineActors).forEach(function (login) {
+      var a = onlineActors[login], j = onlinePlayers[login];
+      if (!a || !j || dist2(player.x, player.y, a.x, a.y) > 1700) return;
+      var pp = projPoint(a.x, a.y);
+      if (!pp || pp.x < -180 || pp.x > W + 180 || pp.y < -220 || pp.y > H + 180) return;
+      ctx.save(); ctx.textAlign = "center";
+      ctx.globalAlpha = 0.32; circ(pp.x, pp.y + 16, 26, j.role === "admin" ? "#facc15" : "#38bdf8"); ctx.globalAlpha = 1;
+      /* personagem completo (mesmo motor do herói), não só marcador;
+         quando o 3D está ativo ele aparece como modelo 3D e aqui fica nome/HP */
+      if (!(typeof G3 !== "undefined" && G3.ready)) {
+        ctx.translate(pp.x, pp.y); ctx.scale(0.92, 0.92);
+        try { drawCharacter(a, 0, 0); } catch (e) {}
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
       var label = (j.role === "admin" ? "👑 " : "🌐 ") + (j.name || j.login) + " · Nv " + (j.level || 1);
-      ctx.strokeText(label, pp.x, pp.y - 56 + bob);
+      ctx.font = "900 15px Rajdhani, sans-serif"; ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(8,14,16,0.88)"; ctx.lineJoin = "round";
+      ctx.strokeText(label, pp.x, pp.y - 86);
       ctx.fillStyle = j.role === "admin" ? "#fde68a" : "#bae6fd";
-      ctx.fillText(label, pp.x, pp.y - 56 + bob);
+      ctx.fillText(label, pp.x, pp.y - 86);
+      if (j.maxHp) {
+        var w = 64, pct = Math.max(0, Math.min(1, (j.hp || 0) / j.maxHp));
+        ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(pp.x - w / 2, pp.y - 80, w, 7);
+        ctx.fillStyle = pct > 0.35 ? "#4ade80" : "#f87171"; ctx.fillRect(pp.x - w / 2 + 1, pp.y - 79, (w - 2) * pct, 5);
+      }
       ctx.restore();
     });
   }
@@ -5318,7 +5401,7 @@
   function logoutAccount() {
     saveAccountProgress();
     if (window.ValfendaOnline) ValfendaOnline.desconectar();
-    onlinePlayers = {};
+    onlinePlayers = {}; onlineActors = {};
     try {
       sessionStorage.removeItem("valfendaOnlineToken");
       sessionStorage.removeItem("valfendaOnlineLogin");
@@ -10348,6 +10431,17 @@
     var def = ATTACKS[type];
     if (f.isPlayer) melTutFlag("attack");
     f.attack = { type: type, t: 0, dur: def.dur, hasHit: false, spawned: false, swung: false, weapon: atkWeapon };
+    if (f.isPlayer && window.ValfendaOnline && ValfendaOnline.conectado()) {
+      var pvpRange = isRangedWeapon(atkWeapon) || type === "special" ? 820 : 460;
+      var bestPvp = null, bestPvpD = pvpRange;
+      Object.keys(onlineActors).forEach(function (lg) {
+        var oa2 = onlineActors[lg], od = dist2(f.x, f.y, oa2.x, oa2.y);
+        if (od < bestPvpD) { bestPvpD = od; bestPvp = oa2; }
+      });
+      var pvpDano = Math.round((10 + (f.level || 1) * 2.2) * (type === "heavy" ? 1.7 : type === "special" ? 2.1 : 1));
+      ValfendaOnline.enviarAtaque(bestPvp ? bestPvp.onlineLogin : "", pvpDano, type);
+      if (bestPvp) faceToward(f, bestPvp.x, bestPvp.y);
+    }
     if (f.isPlayer && type !== "special") {
       if (atkWeapon === "bow") sfx.bowDraw(); // estica a corda antes de soltar a flecha
       else if (atkWeapon === "staff" || atkWeapon === "scepter") sfx.castCharge(atkWeapon);
@@ -23677,6 +23771,14 @@
       p.hairStyle = hairStyle;
       p.longHair = hairStyle === 0 || hairStyle === 6;
     }
+    if (f.onlineAppearance) {
+      var oa = f.onlineAppearance;
+      if (oa.sex) { p.female = oa.sex === "female"; if (p.female) p.beard = null; else if (oa.beard) p.beard = oa.beard === "none" ? null : oa.beard; }
+      if (oa.hairColor) p.hair = oa.hairColor;
+      if (oa.skin) p.skin = oa.skin;
+      if (oa.cape) p.cape = oa.cape === "none" ? null : oa.cape;
+      if (typeof oa.hairStyle === "number") { p.hairStyle = oa.hairStyle; p.longHair = oa.hairStyle === 0 || oa.hairStyle === 6; }
+    }
     if (f.isNPC && p.female) p.beard = null; /* moradora maga não ganha barba de mago */
     return p;
   }
@@ -24514,6 +24616,7 @@
     var skinOutfit = f.isPlayer && !f.noCustom ? melEquippedSkin("outfit") : null;
     /* faixa de 10 em 10 levels do personagem: armadura e arma evoluem */
     var tierIdx = f.isPlayer ? weaponTierIndexForLevel(player ? player.level : 1)
+      : f.isOnlinePlayer ? weaponTierIndexForLevel(f.level || 1)
       : Math.min(3, weaponTierIndexForLevel(f.level || 1));
     var tierStyle = G3_ARMOR_TIERS[tierIdx] || null;
     var torsoCol = armorItem ? armorItem.color : skinOutfit ? skinOutfit.cloth : p.cloth;
@@ -26914,11 +27017,14 @@
         enemies.forEach(function (f) { g3SyncActor(f, 0); });
         if (companion && npcs.indexOf(companion) < 0 && enemies.indexOf(companion) < 0)
           g3SyncActor(companion, 0);
+        onlineSyncActors(0.016);
+        Object.keys(onlineActors).forEach(function (lg) { g3SyncActor(onlineActors[lg], 0); });
         g3SyncProjectilesPickups();
         if (G3.frame % 120 === 0) {
           var live = new Set();
           if (player) live.add(player);
           if (companion) live.add(companion);
+          Object.keys(onlineActors).forEach(function (lg) { live.add(onlineActors[lg]); });
           npcs.forEach(function (f) { live.add(f); });
           enemies.forEach(function (f) { live.add(f); });
           G3.actors.forEach(function (model, f) {

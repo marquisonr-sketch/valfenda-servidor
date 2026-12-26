@@ -6,7 +6,7 @@ window.ValfendaOnline = (() => {
   'use strict';
   let ws = null, callbacks = {}, token = '', loginAtual = '', roleAtual = 'player';
   let reconectarTimer = null, tentativas = 0, fecharDeProposito = false;
-  let jogadores = {}, ultimoSaveHash = '', saveTimer = null;
+  let jogadores = {}, ultimoSaveHash = '', saveTimer = null, naoLidas = 0, chatAberto = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -53,6 +53,41 @@ window.ValfendaOnline = (() => {
     }
   }
 
+
+  function aviso(texto, cor) {
+    if (!document.body) return;
+    let box = document.getElementById('valfendaAvisos');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'valfendaAvisos';
+      box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 52px);transform:translateX(-50%);z-index:9998;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,460px)';
+      document.body.appendChild(box);
+    }
+    const el = document.createElement('div');
+    el.textContent = texto;
+    el.style.cssText = 'background:rgba(10,16,30,.92);color:' + (cor || '#ffe9a8') + ';border:1.5px solid rgba(255,217,119,.8);border-radius:999px;padding:7px 14px;font:800 13px system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:center;max-width:100%';
+    box.appendChild(el);
+    while (box.children.length > 3) box.removeChild(box.firstChild);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; setTimeout(() => el.remove(), 450); }, 3400);
+  }
+  function botaoChat() {
+    if (!document.body) return null;
+    let b = document.getElementById('valfendaChatBtn');
+    if (b) return b;
+    b = document.createElement('button'); b.id = 'valfendaChatBtn'; b.type = 'button';
+    b.setAttribute('aria-label', 'Abrir chat online');
+    b.style.cssText = 'position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);z-index:9999;width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,217,119,.9);background:rgba(10,16,30,.92);color:#ffe9a8;font-size:24px;box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer';
+    b.innerHTML = '💬';
+    b.addEventListener('click', () => {
+      naoLidas = 0; desenharBotaoChat();
+      if (callbacks.aoAbrirChat) callbacks.aoAbrirChat(); else aviso('Entre no jogo para usar o chat.');
+    });
+    document.body.appendChild(b); return b;
+  }
+  function desenharBotaoChat() {
+    const b = botaoChat(); if (!b) return;
+    b.innerHTML = '💬' + (naoLidas ? '<span style="position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;border-radius:999px;min-width:20px;height:20px;font:800 12px system-ui;display:inline-flex;align-items:center;justify-content:center;padding:0 4px">' + Math.min(99, naoLidas) + '</span>' : '');
+    b.style.position = 'fixed';
+  }
   function conectar(novoToken, cbs, info) {
     token = novoToken || token;
     callbacks = cbs || callbacks;
@@ -62,7 +97,7 @@ window.ValfendaOnline = (() => {
     if (ws && ws.readyState <= 1) { try { ws.close(); } catch (e) { /* já fechado */ } }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(proto + '://' + location.host + '/ws?token=' + encodeURIComponent(token));
-    desenharSelo();
+    desenharSelo(); desenharBotaoChat();
     ws.onopen = () => {
       tentativas = 0;
       desenharSelo();
@@ -80,6 +115,7 @@ window.ValfendaOnline = (() => {
       }
       if (m.tipo === 'entrou' && m.jogador) {
         jogadores[m.jogador.login] = m.jogador;
+        if (m.jogador.login !== loginAtual) aviso('🌐 ' + (m.jogador.name || m.jogador.login) + ' entrou no mundo · Nv ' + (m.jogador.level || 1));
         if (callbacks.aoEntrarJogador) callbacks.aoEntrarJogador(m.jogador);
       }
       if (m.tipo === 'posicao' && m.jogador) {
@@ -87,10 +123,13 @@ window.ValfendaOnline = (() => {
         if (callbacks.aoMoverJogador) callbacks.aoMoverJogador(m.jogador);
       }
       if (m.tipo === 'saiu') {
+        const quem = jogadores[m.login];
         delete jogadores[m.login];
+        if (m.login !== loginAtual) aviso('🌐 ' + (m.nome || (quem && quem.name) || m.login) + ' saiu do mundo', '#bae6fd');
         if (callbacks.aoSairJogador) callbacks.aoSairJogador(m.login);
       }
-      if (m.tipo === 'chat' && callbacks.aoChat) callbacks.aoChat(m.de, m.texto, m.role, m.login);
+      if ((m.tipo === 'ataque-visual' || m.tipo === 'dano-pvp' || m.tipo === 'acerto-pvp' || m.tipo === 'pvp-recusado') && callbacks.aoPvP) callbacks.aoPvP(m);
+      if (m.tipo === 'chat') { if (m.login && m.login !== loginAtual) { naoLidas += 1; desenharBotaoChat(); } if (callbacks.aoChat) callbacks.aoChat(m.de, m.texto, m.role, m.login); }
       desenharSelo();
     };
     ws.onclose = () => {
@@ -156,6 +195,8 @@ window.ValfendaOnline = (() => {
     },
     enviarPosicao(p) { enviar(Object.assign({ tipo: 'posicao' }, p || {})); },
     enviarChat(texto) { enviar({ tipo: 'chat', texto }); },
+    enviarAtaque(alvo, dano, poder) { enviar({ tipo: 'ataque', alvo, dano, poder }); },
+    aviso,
     salvar() { enviar({ tipo: 'salvar' }); sincronizarSave(true); },
     conectado: () => !!(ws && ws.readyState === 1),
     jogadores: () => Object.values(jogadores),
