@@ -50,6 +50,14 @@ outros jogadores no mesmo mundo. Ele já traz:
   **HP, Mana e a barra de Poder** (controles de jogar continuam).
   **+ Info** mostra tudo. Minimapa e missão também minimizam sozinhos
   pelos botões **− Mapa** / **− Missão**. A escolha fica salva no aparelho.
+- **Ícone na tela inicial / instalar app**: a arte do convite (elfo x orc
+  com o título VALFENDA) virou o ícone do jogo — favicon, ícone do iPhone
+  (`apple-touch-icon`) e ícones 192/512 + maskable do manifest PWA
+  (`public/manifest.webmanifest`, nome **Valfenda**, abre em tela cheia
+  `standalone`). No celular: abra o link, toque nos **três pontinhos** do
+  navegador e em **Instalar app** ou **Adicionar à tela inicial** — fica o
+  ícone do Valfenda igual a um aplicativo. Se já tinha um atalho antigo sem
+  a arte, apague ele e adicione de novo para pegar o ícone novo.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
@@ -140,6 +148,10 @@ Depois abra `http://localhost:3000`.
 - `public/index.html` — jogo Valfenda completo ligado ao servidor (~4,7 MB;
   o servidor entrega comprimido em gzip, ~2,4 MB).
 - `public/cliente-online.js` — presença, posição, chat, reconexão e save.
+- `public/manifest.webmanifest` + `public/icons/` + `public/favicon.ico` —
+  ícone do jogo na tela inicial / instalar app (arte do convite recortada).
+- `public/sw.js` — service worker mínimo (sem cache do jogo) para o
+  navegador oferecer **Instalar app** sem prender versão velha.
 - `ferramentas/gerar-jogo-online.py` — atualiza o jogo online a partir do
   HTML exportado mais novo do Valfenda.
 - `render.yaml` — configuração pronta para o Render.

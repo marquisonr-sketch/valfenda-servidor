@@ -138,7 +138,7 @@ function readBody(req, limit) {
     req.on('error', () => resolve({}));
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.ico': 'image/x-icon', '.webp': 'image/webp' };
 
 const cacheEstatico = new Map(); // caminho -> {mtimeMs, size, data, gz, etag}
 async function arquivoEstatico(full) {
@@ -216,7 +216,10 @@ const server = http.createServer(async (req, res) => {
   if (!entrada) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Não encontrado'); }
   const headers = {
     'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
-    'Cache-Control': file === '/index.html' ? 'no-cache' : 'public, max-age=3600',
+    // Jogo/manifest/sw sempre conferem versão nova; ícones podem ficar 1 dia.
+    'Cache-Control': (file === '/index.html' || file === '/manifest.webmanifest' || file === '/sw.js')
+      ? 'no-cache'
+      : (file.startsWith('/icons/') || file === '/favicon.ico') ? 'public, max-age=86400' : 'public, max-age=3600',
     ETag: entrada.etag,
     Vary: 'Accept-Encoding',
   };
