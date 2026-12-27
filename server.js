@@ -215,7 +215,7 @@ server.on('upgrade', (req, socket) => {
   for (const [oldSocket, oldClient] of clients) {
     if (oldClient.login === login) { wsSend(oldSocket, { tipo: 'chat', de: 'Valfenda', texto: 'Sua conta entrou em outro aparelho.' }); oldSocket.end(); }
   }
-  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0 };
+  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null };
   clients.set(socket, client);
   wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList() });
   broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
@@ -253,6 +253,7 @@ server.on('upgrade', (req, socket) => {
     accounts[login].player = { ...client.player };
     saveAccounts();
     clients.delete(socket);
+    for (const c2 of clients.values()) if (c2.targetLogin === login) c2.targetLogin = null;
     broadcast({ tipo: 'saiu', login, nome: client.player.name });
     broadcast({ tipo: 'chat', de: 'Valfenda', texto: `${client.player.name} saiu do jogo.` });
   };
@@ -285,8 +286,25 @@ function handleMessage(socket, client, msg) {
     if (msg.beard !== undefined) client.player.beard = String(msg.beard || '').slice(0, 20);
     if (msg.weapon) client.player.weapon = String(msg.weapon).slice(0, 20);
     broadcast({ tipo: 'posicao', jogador: publicPlayer(client) }, socket);
+  } else if (msg.tipo === 'selecionar-alvo') {
+    // Target de PvP: só vale o player tocado/selecionado pelo atacante.
+    const alvoLogin = String(msg.alvo || '').toLowerCase();
+    if (!alvoLogin) {
+      client.targetLogin = null;
+      return wsSend(socket, { tipo: 'alvo-limpo' });
+    }
+    let alvo = null;
+    for (const c2 of clients.values()) if (c2.login === alvoLogin) alvo = c2;
+    if (!alvo || alvo === client) {
+      client.targetLogin = null;
+      return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'alvo-invalido' });
+    }
+    client.targetLogin = alvo.login;
+    return wsSend(socket, { tipo: 'alvo-selecionado', alvo: alvo.login, nome: alvo.player.name,
+      level: alvo.player.level || 1, hp: alvo.player.hp, maxHp: alvo.player.maxHp });
   } else if (msg.tipo === 'ataque') {
-    // PvP validado no servidor: distância, cidade segura, ritmo e teto de dano.
+    // PvP validado no servidor: target selecionado, distância, cidade
+    // segura, ritmo e teto de dano. Sem target, o golpe é só visual/mobs.
     const nowAtk = Date.now();
     if (nowAtk - client.lastAttack < 380) return;
     client.lastAttack = nowAtk;
@@ -295,9 +313,16 @@ function handleMessage(socket, client, msg) {
     for (const [s2, c2] of clients) if (c2.login === alvoLogin) { alvoSocket = s2; alvo = c2; }
     const poder = ['light','heavy','special'].includes(msg.poder) ? msg.poder : 'light';
     broadcast({ tipo: 'ataque-visual', de: client.login, nome: client.player.name, poder }, socket);
-    if (!alvo || alvo === client) return;
+    if (!alvoLogin) return; // ataque normal sem alvo: não acerta player
+    if (!client.targetLogin) return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'sem-alvo' });
+    if (alvoLogin !== client.targetLogin) return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'alvo-nao-selecionado' });
+    if (!alvo || alvo === client) {
+      client.targetLogin = null;
+      return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'alvo-invalido' });
+    }
     const dist = Math.hypot(client.player.x - alvo.player.x, client.player.y - alvo.player.y);
-    const alcance = poder === 'special' ? 820 : 460;
+    const armaDistancia = ['bow','staff','scepter'].includes(client.player.weapon);
+    const alcance = poder === 'special' || armaDistancia ? 820 : 460;
     const cidades = [[480,380],[480,1280],[3000,1280],[4120,380],[5520,380],[5520,1280]];
     const naCidade = (q) => cidades.some(([cx,cy]) => Math.abs(q.x-cx) < 350 && Math.abs(q.y-cy) < 305);
     if (dist > alcance || naCidade(client.player) || naCidade(alvo.player)) {
@@ -315,6 +340,8 @@ function handleMessage(socket, client, msg) {
       accounts[client.login].player = { ...client.player };
       accounts[alvo.login].player = { ...alvo.player };
       saveAccounts();
+      client.targetLogin = null;
+      alvo.targetLogin = null;
       broadcast({ tipo: 'chat', de: '⚔️ PvP', texto: `${client.player.name} venceu ${alvo.player.name} no PvP!` });
     }
     wsSend(alvoSocket, { tipo: 'dano-pvp', de: client.login, nome: client.player.name, dano, poder, hp: alvo.player.hp, maxHp: alvo.player.maxHp, morreu, x: alvo.player.x, y: alvo.player.y });

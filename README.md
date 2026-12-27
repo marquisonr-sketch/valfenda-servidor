@@ -16,10 +16,15 @@ outros jogadores no mesmo mundo. Ele já traz:
   de quem está perto (classe, sexo, cabelo, pele, capa, barba, arma e faixa
   de level), nome/HP, **aviso quando alguém entra/sai**, **botão 💬 de chat
   na tela** (com contador de mensagens) e chat real em MENU → 🌟 Mundo Vivo.
-- **PvP online sincronizado**: atacar perto de outro jogador manda o golpe
-  para o servidor, que valida distância, cidade segura (sem PvP dentro das
-  cidades), ritmo e teto de dano; HP, vitória/derrota e renascimento em
-  Aurora são sincronizados. Mobs/chefões continuam locais em cada aparelho.
+- **PvP online só com alvo selecionado (target)**: toque/clique em cima do
+  personagem ou do nome de outro player para selecionar o alvo (moldura
+  🎯, painel com nome/level/HP; toque de novo nele ou no ✕ para limpar).
+  Ataque e poderes só causam dano PvP nesse alvo selecionado e dentro do
+  alcance; sem alvo, o ataque é normal contra mobs e não acerta player.
+  **Dentro da cidade não tem PvP** (aviso de cidade segura). O servidor
+  valida target selecionado, distância, cidade segura, ritmo e teto de
+  dano; HP, vitória/derrota e renascimento em Aurora são sincronizados.
+  Mobs/chefões continuam locais em cada aparelho.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
