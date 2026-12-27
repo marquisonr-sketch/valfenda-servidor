@@ -166,3 +166,20 @@ Depois abra `http://localhost:3000`.
 - Jogo: resolução 2D/3D e sombras mais leves no celular, qualidade
   automática recuando rápido quando pesa (Avançado só manual), HUD/
   minimapa/autosave menos frequentes, menos vozes de som ao mesmo tempo.
+
+## Natureza viva e voz medieval (som limpo e bonito)
+- No estilo do áudio de referência do Marquison, com sons originais
+  sintetizados (a gravação dele não foi copiada nem embarcada):
+  pássaros cantando em frases de dia (canarinho, sabiá, bem-te-vi,
+  passarinho da mata — um responde ao outro, cada um de um lado do
+  ouvido), coro ao amanhecer, grilos e coruja à noite, vento suave
+  soprando com rajadas conforme bioma e clima (sobe na tempestade,
+  recua na batalha), ondas/gaivota na praia e no porto, sino na
+  cidade, sapo no pântano, gota na caverna.
+- Volumes baixos e teto de vozes mantido: natureza limpa, sem ruído
+  contínuo embolando com a música medieval de violino.
+- Voz: saiu a mulher falando igual GPS. Agora um narrador medieval
+  de voz grave e pausada em português anuncia poderes fortes e o
+  Poder Especial (voz masculina do aparelho quando existe; original,
+  sem imitar ator/personagem de outro jogo). Liga/desliga e testa em
+  MENU → Melhorias → **Voz medieval**.
