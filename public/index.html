@@ -11912,6 +11912,19 @@
       if (bestCity) return { x: bestCity.x, y: bestCity.y + 110, label: bestCity.name, kind: "city", ref: bestCity };
       return questNpcPoint(q);
     }
+    /* alvo travado: não troca de mob/colheita/drop no meio do caminho
+       (trocar fazia o herói ir e voltar entre dois alvos e travar) */
+    if (guideTarget && guideQuestId === q.id && st === "active") {
+      var gt = guideTarget;
+      if (q.kind === "kill" && gt.kind === "mob" && gt.ref && !gt.ref.dead &&
+          gt.ref.type === q.target && dist2(player.x, player.y, gt.ref.x, gt.ref.y) < 1700)
+        return { x: gt.ref.x, y: gt.ref.y, kind: "mob", ref: gt.ref, label: gt.label };
+      if ((q.kind === "gather" || q.kind === "gatherAny") && gt.kind === "gather" &&
+          gt.ref && elapsed >= gt.ref.readyAt)
+        return gt;
+      if (q.kind === "drop" && gt.kind === "loot" && gt.ref && !gt.ref.taken)
+        return { x: gt.ref.x, y: gt.ref.y, kind: "loot", ref: gt.ref, label: gt.label };
+    }
     if (q.kind === "gather" || q.kind === "gatherAny") {
       var bestNode = null, bdN = 1e18;
       gatherNodes.forEach(function (node) {
@@ -11974,65 +11987,159 @@
      continua andando até o mob, drop, colheita ou NPC. Ao completar,
      volta sozinho ao aldeão e abre a conversa da recompensa.
      Toque no joystick/teclas de andar ou botão ✕ Parar cancela. */
-  var AW_CELL = 60, AW_COLS = Math.ceil(WORLD_W / AW_CELL), AW_ROWS = Math.ceil(WORLD_H / AW_CELL);
-  var awGrid = null;
+  /* Grade fina (30) marcada pela geometria REAL da colisão + margem:
+     a grade antiga (60, com expansão) fechava ruas da cidade, portões
+     e pontes no mapa de caminho — o herói dava voltas enormes, batia
+     na parede ou nem achava passagem ("CAMINHO BLOQUEADO"). */
+  var AW_CELL = 30, AW_COLS = Math.ceil(WORLD_W / AW_CELL), AW_ROWS = Math.ceil(WORLD_H / AW_CELL);
+  var awGrid = null, awCost = null;
   function awBuildGrid() {
     if (awGrid) return;
     awGrid = new Uint8Array(AW_COLS * AW_ROWS);
-    function markCircle(x, y, r) {
-      var x0 = Math.max(0, Math.floor((x - r) / AW_CELL)), x1 = Math.min(AW_COLS - 1, Math.floor((x + r) / AW_CELL));
-      var y0 = Math.max(0, Math.floor((y - r) / AW_CELL)), y1 = Math.min(AW_ROWS - 1, Math.floor((y + r) / AW_CELL));
-      for (var cy = y0; cy <= y1; cy++) for (var cx = x0; cx <= x1; cx++) {
+    function markBox(x0, y0, x1, y1, test) {
+      var cx0 = Math.max(0, Math.floor(x0 / AW_CELL)), cx1 = Math.min(AW_COLS - 1, Math.floor(x1 / AW_CELL));
+      var cy0 = Math.max(0, Math.floor(y0 / AW_CELL)), cy1 = Math.min(AW_ROWS - 1, Math.floor(y1 / AW_CELL));
+      for (var cy = cy0; cy <= cy1; cy++) for (var cx = cx0; cx <= cx1; cx++) {
+        if (awGrid[cy * AW_COLS + cx]) continue;
         var px = cx * AW_CELL + AW_CELL / 2, py = cy * AW_CELL + AW_CELL / 2;
-        if (dist2(px, py, x, y) < r) awGrid[cy * AW_COLS + cx] = 1;
+        if (test(px, py)) awGrid[cy * AW_COLS + cx] = 1;
       }
     }
-    OBSTACLES.forEach(function (o) { markCircle(o.x, o.y, o.r + 20); });
+    OBSTACLES.forEach(function (o) {
+      var rr = o.r + 20;
+      markBox(o.x - rr, o.y - rr, o.x + rr, o.y + rr, function (px, py) {
+        return dist2(px, py, o.x, o.y) < rr;
+      });
+    });
     RECT_SOLIDS.forEach(function (r) {
-      var x0 = Math.max(0, Math.floor((r.x - r.hw - 20) / AW_CELL)), x1 = Math.min(AW_COLS - 1, Math.floor((r.x + r.hw + 20) / AW_CELL));
-      var y0 = Math.max(0, Math.floor((r.y - r.hh - 20) / AW_CELL)), y1 = Math.min(AW_ROWS - 1, Math.floor((r.y + r.hh + 20) / AW_CELL));
-      for (var cy = y0; cy <= y1; cy++) for (var cx = x0; cx <= x1; cx++) awGrid[cy * AW_COLS + cx] = 1;
+      markBox(r.x - r.hw - 23, r.y - r.hh - 23, r.x + r.hw + 23, r.y + r.hh + 23,
+        function (px, py) {
+          return Math.abs(px - r.x) < r.hw + 23 && Math.abs(py - r.y) < r.hh + 23;
+        });
     });
     WALL_SEGS.forEach(function (seg) {
-      var len = dist2(seg.x1, seg.y1, seg.x2, seg.y2), steps = Math.max(1, Math.ceil(len / 24));
-      for (var i = 0; i <= steps; i++)
-        markCircle(seg.x1 + (seg.x2 - seg.x1) * i / steps, seg.y1 + (seg.y2 - seg.y1) * i / steps, 27);
+      var vx = seg.x2 - seg.x1, vy = seg.y2 - seg.y1, len2 = vx * vx + vy * vy || 1;
+      markBox(Math.min(seg.x1, seg.x2) - 31, Math.min(seg.y1, seg.y2) - 31,
+              Math.max(seg.x1, seg.x2) + 31, Math.max(seg.y1, seg.y2) + 31,
+        function (px, py) {
+          var t = clamp(((px - seg.x1) * vx + (py - seg.y1) * vy) / len2, 0, 1);
+          return dist2(px, py, seg.x1 + vx * t, seg.y1 + vy * t) < 29;
+        });
     });
     for (var cy2 = 0; cy2 < AW_ROWS; cy2++) for (var cx2 = 0; cx2 < AW_COLS; cx2++) {
       var px2 = cx2 * AW_CELL + AW_CELL / 2, py2 = cy2 * AW_CELL + AW_CELL / 2;
       if (cx2 === 0 || cy2 === 0 || cx2 === AW_COLS - 1 || cy2 === AW_ROWS - 1 || waterAt(px2, py2))
         awGrid[cy2 * AW_COLS + cx2] = 1;
     }
+    /* custo extra colado em parede/água: o caminho prefere o MEIO do
+       portão, da ponte e da rua, sem raspar na parede */
+    awCost = new Uint8Array(AW_COLS * AW_ROWS);
+    for (var cy3 = 1; cy3 < AW_ROWS - 1; cy3++) for (var cx3 = 1; cx3 < AW_COLS - 1; cx3++) {
+      var idx3 = cy3 * AW_COLS + cx3;
+      if (awGrid[idx3]) continue;
+      var near = 0;
+      if (awGrid[idx3 - 1]) near++;
+      if (awGrid[idx3 + 1]) near++;
+      if (awGrid[idx3 - AW_COLS]) near++;
+      if (awGrid[idx3 + AW_COLS]) near++;
+      awCost[idx3] = near;
+    }
   }
   function awFree(cx, cy) {
     return cx >= 0 && cy >= 0 && cx < AW_COLS && cy < AW_ROWS && !awGrid[cy * AW_COLS + cx];
   }
   function awNearestFree(cx, cy) {
+    awBuildGrid();
     if (awFree(cx, cy)) return [cx, cy];
-    for (var r = 1; r <= 14; r++)
-      for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        if (awFree(cx + dx, cy + dy)) return [cx + dx, cy + dy];
-      }
-    return [cx, cy];
+    var best = null, bd = 1e18;
+    for (var dy = -20; dy <= 20; dy++) for (var dx = -20; dx <= 20; dx++) {
+      if (!awFree(cx + dx, cy + dy)) continue;
+      var d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = [cx + dx, cy + dy]; }
+    }
+    return best || [clamp(cx, 1, AW_COLS - 2), clamp(cy, 1, AW_ROWS - 2)];
   }
-  function awLos(x1, y1, x2, y2) {
-    /* visão livre COM folga: vizinhos livres também, p/ não cortar a
-       esquina do portão nem raspar na parede da casa e ficar preso */
-    var d = dist2(x1, y1, x2, y2), steps = Math.max(1, Math.ceil(d / 20));
-    for (var i = 1; i < steps; i++) {
-      var px = x1 + (x2 - x1) * i / steps, py = y1 + (y2 - y1) * i / steps;
-      var cx = Math.floor(px / AW_CELL), cy = Math.floor(py / AW_CELL);
-      if (!awFree(cx, cy) || !awFree(cx + 1, cy) || !awFree(cx - 1, cy) ||
-          !awFree(cx, cy + 1) || !awFree(cx, cy - 1)) return false;
+  /* ponto livre de verdade (mesma geometria da colisão + margem) */
+  var awProbe = { x: 0, y: 0 };
+  function awClear(x, y, radius) {
+    radius = radius || 27;
+    if (x < 52 || y < 52 || x > WORLD_W - 52 || y > WORLD_H - 52) return false;
+    if (waterAt(x, y)) return false;
+    awProbe.x = x; awProbe.y = y;
+    var near = obstacleCandidates(awProbe);
+    for (var i = 0; i < near.length; i++)
+      if (dist2(x, y, near[i].x, near[i].y) < near[i].r + radius * 0.7) return false;
+    for (var ri = 0; ri < RECT_SOLIDS.length; ri++) {
+      var r = RECT_SOLIDS[ri];
+      if (Math.abs(x - r.x) < r.hw + radius * 0.82 && Math.abs(y - r.y) < r.hh + radius * 0.82) return false;
+    }
+    for (var wi = 0; wi < WALL_SEGS.length; wi++) {
+      var seg = WALL_SEGS[wi];
+      if (x < Math.min(seg.x1, seg.x2) - 70 || x > Math.max(seg.x1, seg.x2) + 70 ||
+          y < Math.min(seg.y1, seg.y2) - 70 || y > Math.max(seg.y1, seg.y2) + 70) continue;
+      var vx = seg.x2 - seg.x1, vy = seg.y2 - seg.y1, len2 = vx * vx + vy * vy || 1;
+      var t = clamp(((x - seg.x1) * vx + (y - seg.y1) * vy) / len2, 0, 1);
+      if (dist2(x, y, seg.x1 + vx * t, seg.y1 + vy * t) < radius * 0.82 + 7) return false;
     }
     return true;
   }
-  /* A* na grade do mundo: caminho que desvia de parede/portão/água */
+  /* linha livre pela grade fina (rápida: suavizar caminho longo com
+     conferência geométrica ponto a ponto travava o quadro no celular).
+     Passa pelo meio do portão e da ponte, sem cortar esquina de
+     casa/muralha. As pontas têm tolerância (herói encostado na
+     parede / alvo colado na loja). */
+  function awLos(x1, y1, x2, y2) {
+    awBuildGrid();
+    var d = dist2(x1, y1, x2, y2), steps = Math.max(1, Math.ceil(d / 10));
+    for (var i = 1; i < steps; i++) {
+      var px = x1 + (x2 - x1) * i / steps, py = y1 + (y2 - y1) * i / steps;
+      if (dist2(px, py, x1, y1) < 30 || dist2(px, py, x2, y2) < 30) continue;
+      var cx = Math.floor(px / AW_CELL), cy = Math.floor(py / AW_CELL);
+      if (cx < 0 || cy < 0 || cx >= AW_COLS || cy >= AW_ROWS || awGrid[cy * AW_COLS + cx])
+        return false;
+    }
+    return true;
+  }
+  /* o trecho final cruza muralha/água de verdade? (perto do alvo vale
+     encostar: ponto de pesca na margem, erva colada na casa) */
+  function awCrossesWallWater(x1, y1, x2, y2) {
+    var d = dist2(x1, y1, x2, y2), steps = Math.max(1, Math.ceil(d / 14));
+    for (var i = 1; i < steps; i++) {
+      var px = x1 + (x2 - x1) * i / steps, py = y1 + (y2 - y1) * i / steps;
+      if (dist2(px, py, x2, y2) < 40) continue;
+      if (waterAt(px, py)) return true;
+      for (var wi = 0; wi < WALL_SEGS.length; wi++) {
+        var seg = WALL_SEGS[wi];
+        var vx = seg.x2 - seg.x1, vy = seg.y2 - seg.y1, len2 = vx * vx + vy * vy || 1;
+        var t = clamp(((px - seg.x1) * vx + (py - seg.y1) * vy) / len2, 0, 1);
+        if (dist2(px, py, seg.x1 + vx * t, seg.y1 + vy * t) < 24) return true;
+      }
+    }
+    return false;
+  }
+  /* célula de partida/chegada: se o ponto está encostado na parede
+     (célula marcada), escolhe a célula livre mais perto COM linha
+     livre até o ponto — nunca do outro lado da muralha/torre */
+  function awSnapCell(x, y) {
+    var cx = Math.floor(x / AW_CELL), cy = Math.floor(y / AW_CELL);
+    if (awFree(cx, cy)) return [cx, cy];
+    var cands = [];
+    for (var dy = -14; dy <= 14; dy++) for (var dx = -14; dx <= 14; dx++) {
+      if (!awFree(cx + dx, cy + dy)) continue;
+      var px = (cx + dx) * AW_CELL + AW_CELL / 2, py = (cy + dy) * AW_CELL + AW_CELL / 2;
+      cands.push({ cx: cx + dx, cy: cy + dy, px: px, py: py, d: dist2(x, y, px, py) });
+    }
+    cands.sort(function (a, b) { return a.d - b.d; });
+    for (var i = 0; i < cands.length; i++)
+      if (awLos(x, y, cands[i].px, cands[i].py)) return [cands[i].cx, cands[i].cy];
+    return awNearestFree(cx, cy);
+  }
+  /* A* na grade fina do mundo: caminho que desvia de parede/portão/água */
   function awFindPath(sx, sy, tx, ty) {
     awBuildGrid();
-    var sc = awNearestFree(Math.floor(sx / AW_CELL), Math.floor(sy / AW_CELL));
-    var tc = awNearestFree(Math.floor(tx / AW_CELL), Math.floor(ty / AW_CELL));
+    if (awLos(sx, sy, tx, ty)) return [{ x: tx, y: ty }];
+    var sc = awSnapCell(sx, sy);
+    var tc = awSnapCell(tx, ty);
     var start = sc[1] * AW_COLS + sc[0], goal = tc[1] * AW_COLS + tc[0];
     if (!awFindPath._buf) awFindPath._buf = {
       g: new Float32Array(AW_COLS * AW_ROWS), f: new Float32Array(AW_COLS * AW_ROWS),
@@ -12041,7 +12148,6 @@
     var gScore = awFindPath._buf.g, fScore = awFindPath._buf.f,
         came = awFindPath._buf.came, closed = awFindPath._buf.closed;
     gScore.fill(1e18); fScore.fill(1e18); came.fill(-1); closed.fill(0);
-    var i;
     function heur(idx) {
       var dx = Math.abs((idx % AW_COLS) - tc[0]), dy = Math.abs(Math.floor(idx / AW_COLS) - tc[1]);
       return (dx + dy) + (1.4142 - 2) * Math.min(dx, dy);
@@ -12073,7 +12179,7 @@
     }
     gScore[start] = 0; fScore[start] = heur(start); heapPush(start);
     var found = start === goal, guard = 0;
-    while (open.length && !found && guard++ < 30000) {
+    while (open.length && !found && guard++ < 60000) {
       var cur = heapPop();
       if (closed[cur]) continue;
       closed[cur] = 1;
@@ -12082,62 +12188,139 @@
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
         var nx = cx + dx, ny = cy + dy;
-        if (!awFree(nx, ny)) continue;
-        if (dx && dy && (!awFree(cx + dx, cy) || !awFree(cx, cy + dy))) continue; /* não corta canto de parede */
+        if (nx < 0 || ny < 0 || nx >= AW_COLS || ny >= AW_ROWS) continue;
         var nIdx = ny * AW_COLS + nx;
+        if (awGrid[nIdx]) continue;
+        if (dx && dy && (awGrid[cur + dx] || awGrid[cur + dy * AW_COLS])) continue; /* não corta canto de parede */
         if (closed[nIdx]) continue;
-        var ng = gScore[cur] + ((dx && dy) ? 1.4142 : 1);
+        var ng = gScore[cur] + ((dx && dy) ? 1.4142 : 1) + (awCost[nIdx] || 0) * 0.16;
         if (ng < gScore[nIdx]) {
           gScore[nIdx] = ng; fScore[nIdx] = ng + heur(nIdx); came[nIdx] = cur;
           heapPush(nIdx);
         }
       }
     }
-    if (!found) return null;
+    if (!found) {
+      /* alvo num cantinho fechado da grade (NPC do portal colado na
+         barraca/muralha): caminho até o ponto alcançável mais perto
+         dele — a chegada/abertura acontece pela distância */
+      var bestCell = -1, bestDist = 1e18;
+      for (var ci = 0; ci < closed.length; ci++) {
+        if (!closed[ci]) continue;
+        var cpx = (ci % AW_COLS) * AW_CELL + AW_CELL / 2;
+        var cpy = Math.floor(ci / AW_COLS) * AW_CELL + AW_CELL / 2;
+        var cd = dist2(cpx, cpy, tx, ty);
+        if (cd < bestDist) { bestDist = cd; bestCell = ci; }
+      }
+      if (bestCell < 0 || bestDist > 320) return null;
+      goal = bestCell;
+    }
     var cells = [], node = goal;
     while (node !== -1) { cells.push(node); node = came[node]; }
     cells.reverse();
     var pts = cells.map(function (idx) {
       return { x: (idx % AW_COLS) * AW_CELL + AW_CELL / 2, y: Math.floor(idx / AW_COLS) * AW_CELL + AW_CELL / 2 };
     });
-    /* suaviza: pula pontos com visão livre, caminho natural sem zigue-zague */
+    /* suaviza: de cada ponto, pula até o mais longe com linha livre
+       (busca binária — poucas conferências, sem travar o quadro) */
     var smooth = [], from = { x: sx, y: sy }, pi = 0;
     while (pi < pts.length) {
       var far = pi;
-      while (far + 1 < pts.length && far - pi < 40 && awLos(from.x, from.y, pts[far + 1].x, pts[far + 1].y)) far++;
-      smooth.push(pts[far]);
-      from = pts[far];
-      pi = far + 1;
-    }
-    /* trecho final pode encostar no alvo mesmo colado em loja/lago
-       (ponto de pesca na margem, erva perto da casa): só bloqueia se
-       houver parede/água de verdade a mais de 65 do objetivo */
-    var finalOk = awLos(from.x, from.y, tx, ty);
-    if (!finalOk) {
-      finalOk = true;
-      var fd = dist2(from.x, from.y, tx, ty), fsteps = Math.max(1, Math.ceil(fd / 16));
-      for (var fi = 1; fi < fsteps; fi++) {
-        var fpx = from.x + (tx - from.x) * fi / fsteps, fpy = from.y + (ty - from.y) * fi / fsteps;
-        var fdist = dist2(fpx, fpy, tx, ty);
-        if (fdist > 90 && waterAt(fpx, fpy)) {
-          finalOk = false; break;
-        }
-        if (fdist > 40) { /* mas muralha nunca: só pelo portão */
-          for (var wsi = 0; wsi < WALL_SEGS.length; wsi++) {
-            var wseg = WALL_SEGS[wsi];
-            var wvx = wseg.x2 - wseg.x1, wvy = wseg.y2 - wseg.y1;
-            var wt = clamp(((fpx - wseg.x1) * wvx + (fpy - wseg.y1) * wvy) /
-                           (wvx * wvx + wvy * wvy || 1), 0, 1);
-            if (dist2(fpx, fpy, wseg.x1 + wvx * wt, wseg.y1 + wvy * wt) < 24) {
-              finalOk = false; break;
-            }
-          }
-          if (!finalOk) break;
-        }
+      while (far + 1 < pts.length && dist2(from.x, from.y, pts[far + 1].x, pts[far + 1].y) < 840) far++;
+      var lo = pi, hi = far;
+      while (lo < hi) {
+        var mid = Math.ceil((lo + hi + 1) / 2);
+        if (awLos(from.x, from.y, pts[mid].x, pts[mid].y)) lo = mid;
+        else hi = mid - 1;
       }
+      smooth.push(pts[lo]);
+      from = pts[lo];
+      pi = lo + 1;
     }
-    if (finalOk) smooth.push({ x: tx, y: ty });
+    if (awLos(from.x, from.y, tx, ty) ||
+        (dist2(from.x, from.y, tx, ty) < 150 && !awCrossesWallWater(from.x, from.y, tx, ty)))
+      smooth.push({ x: tx, y: ty });
     return smooth;
+  }
+  /* ===== SEGUIR O CAMINHO SEM ORBITAR NEM BATER NA PAREDE =====
+     Antes o herói mirava o ponto exato e só avançava chegando a 30px
+     dele — mas o raio de giro correndo/montado é maior que isso, então
+     ele ORBITAVA o ponto para sempre (e a detecção de preso ignorava
+     órbita perto do ponto). Agora: avança ao chegar perto, ao PASSAR
+     do ponto ou ao enxergar o próximo; mira num ponto à frente do
+     caminho (cenoura) com linha livre; e freia nas curvas e montado. */
+  function awSetPath(st, path) {
+    st.path = path || [];
+    st.wp = 0;
+    st.carrot = null; st.carrotCd = 0;
+    st.progT = 0; st.progX = player.x; st.progY = player.y;
+    st.bestRemain = null; st.orbitT = 0;
+  }
+  function awPathRemaining(st) {
+    var path = st.path || [];
+    if (!path.length || st.wp >= path.length) return 0;
+    var remain = dist2(player.x, player.y, path[st.wp].x, path[st.wp].y);
+    for (var i = st.wp; i < path.length - 1; i++)
+      remain += dist2(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y);
+    return remain;
+  }
+  function awSteer(st, tx, ty, dt) {
+    var path = st.path || [];
+    while (st.wp < path.length - 1) {
+      var wpPt = path[st.wp], next = path[st.wp + 1];
+      var dWp = dist2(player.x, player.y, wpPt.x, wpPt.y);
+      var passed = (wpPt.x - player.x) * (next.x - wpPt.x) +
+                   (wpPt.y - player.y) * (next.y - wpPt.y) < 0;
+      if (dWp < 46 || (passed && dWp < 115) ||
+          awLos(player.x, player.y, next.x, next.y)) { st.wp++; st.carrot = null; }
+      else break;
+    }
+    if (st.wp >= path.length) return null; /* fim do caminho */
+    st.carrotCd = (st.carrotCd || 0) - dt;
+    if (!st.carrot || st.carrotCd <= 0) {
+      st.carrotCd = 0.12;
+      var look = mounted ? 200 : 155;
+      var carrot = path[st.wp], acc = dist2(player.x, player.y, carrot.x, carrot.y);
+      for (var i = st.wp + 1; i < path.length && acc < look; i++) {
+        acc += dist2(path[i - 1].x, path[i - 1].y, path[i].x, path[i].y);
+        if (awLos(player.x, player.y, path[i].x, path[i].y)) carrot = path[i];
+        else break;
+      }
+      st.carrot = carrot;
+    }
+    var dx = st.carrot.x - player.x, dy = st.carrot.y - player.y;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 9) {
+      if (st.wp < path.length - 1) { st.wp++; st.carrot = null; return awSteer(st, tx, ty, 0); }
+      return null;
+    }
+    var desired = Math.atan2(dy, dx);
+    var turn = Math.abs(angleDiff(player.viewAngle || 0, desired));
+    var pace = turn > 2.0 ? 0.6 : turn > 1.2 ? 0.82 : turn > 0.6 ? 1.02 : 1.24;
+    if (dist2(player.x, player.y, tx, ty) < 100) pace = Math.min(pace, 0.92);
+    var spdMult = (mounted && mountDef() ? mountDef().speed : 1) *
+                  (equippedWingItem() ? equippedWingItem().speed : 1);
+    pace = clamp(pace / Math.sqrt(spdMult), 0.52, 1.24);
+    return { x: dx / d, y: dy / d, pace: pace };
+  }
+  /* preso de verdade: parado empurrando parede OU andando sem o
+     caminho restante diminuir (orbitando ponto/parede) */
+  function awStuckCheck(st, dt, distTarget, arriveR) {
+    if (distTarget <= arriveR + 12) return false;
+    st.progT = (st.progT || 0) + dt;
+    if (st.progT >= 1.1) {
+      var moved = dist2(player.x, player.y, st.progX, st.progY);
+      st.progT = 0; st.progX = player.x; st.progY = player.y;
+      if (moved < 30) return true;
+    }
+    var remain = awPathRemaining(st);
+    if (st.bestRemain == null || remain < st.bestRemain - 18) {
+      st.bestRemain = remain; st.orbitT = 0;
+    } else {
+      st.orbitT = (st.orbitT || 0) + dt;
+      if (st.orbitT > 3.4) { st.orbitT = 0; st.bestRemain = null; return true; }
+    }
+    return false;
   }
   /* em qual cidade fica um ponto (dentro da muralha ou encostado nela) */
   function cityOfPoint(x, y) {
@@ -12153,19 +12336,20 @@
   /* viagem sozinho: portal para a cidade/área mais perto do alvo.
      Missão em OUTRA cidade: pega o teletransporte automaticamente,
      mesmo se a cidade for vizinha, e continua andando até o alvo. */
-  function awTravelPlan(target) {
+  function awTravelPlan(target, force) {
     var dist = dist2(player.x, player.y, target.x, target.y);
     var targetCity = target.kind === "city" && target.ref ? target.ref : cityOfPoint(target.x, target.y);
     var playerCity = cityOfPoint(player.x, player.y);
     var otherCity = !!(targetCity && (!playerCity || playerCity.id !== targetCity.id) && dist > 520);
-    if (!dungeon && dist < 1500 && !otherCity) return null;
+    if (!force && !dungeon && dist < 1500 && !otherCity) return null;
     if (otherCity && !dungeon)
       return { x: targetCity.x, y: targetCity.y + 110, name: targetCity.name,
                cost: teleportCostCity(nearestCity(player.x, player.y), targetCity), city: targetCity };
     var fromCity = nearestCity(player.x, player.y), best = null, bd = 1e18;
     function consider(x, y, name, cost, city) {
       var d = dist2(x, y, target.x, target.y);
-      if (dist2(player.x, player.y, x, y) < 520) return; /* já está perto da chegada: só andar */
+      if (!force && dist2(player.x, player.y, x, y) < 520) return; /* já está perto da chegada: só andar */
+      if (force && d > dist - 160 && !dungeon) return; /* portal só se aproximar de verdade */
       if (d < bd) { bd = d; best = { x: x, y: y, name: name, cost: cost, city: city || null }; }
     }
     CITIES.forEach(function (c) { consider(c.x, c.y + 110, c.name, teleportCostCity(fromCity, c), c); });
@@ -12173,8 +12357,119 @@
     EXTRA_AREAS.forEach(function (a) { consider(a.x, a.y + 150, a.name, teleportCostArea(a)); });
     EXTRA_VILLAGES.forEach(function (v) { consider(v.x, v.y + 130, v.name, isAdmin ? 0 : 60); });
     consider(PVP_CITY.x, PVP_CITY.y + 230, PVP_CITY.name, isAdmin ? 0 : 80);
-    if (best && (dungeon || bd < dist - 620)) return best;
+    if (best && (force || dungeon || bd < dist - 620)) return best;
+    if (dungeon) { /* na masmorra o caminho do mundo não vale: sai pelo portal */
+      var nc = nearestCity(target.x, target.y) || CITIES[0];
+      return { x: nc.x, y: nc.y + 110, name: nc.name, cost: 0, city: nc };
+    }
     return null;
+  }
+  function awDoTravel(plan) {
+    autoWalk.travels++;
+    var cost = plan.cost || 0, paid = 0;
+    if (cost > 0 && coins >= cost) { coins -= cost; paid = cost; }
+    burst(player.x, player.y - 40, "#c4b5fd", 42, 300);
+    if (plan.city) travelToCity(plan.city);
+    else travelToPoint(plan.x, plan.y, plan.name.toUpperCase(),
+      "Você viajou pelo portal do Guardião para perto da missão.");
+    return plan.name + (paid ? " (−" + paid + " moedas do portal)" :
+      cost > 0 ? " (o Guardião liberou a passagem pela missão)" : "");
+  }
+  /* último recurso (só depois de recálculo, desvio e portal falharem):
+     o Guardião deixa o herói num ponto livre perto do objetivo, do
+     mesmo lado da muralha — a missão nunca fica travada para sempre */
+  function awRescueNearTarget() {
+    var t = guideTarget;
+    if (!t) return false;
+    var arriveR = awArriveRadius(t.kind);
+    var targetCity = inCityRect(t.x, t.y, 0);
+    var rings = [arriveR * 0.72, arriveR * 0.9, arriveR * 1.15, 190, 260, 350, 470];
+    for (var ri = 0; ri < rings.length; ri++) {
+      for (var ai = 0; ai < 20; ai++) {
+        var a = ai / 20 * Math.PI * 2 + ri * 0.31;
+        var x = t.x + Math.cos(a) * rings[ri], y = t.y + Math.sin(a) * rings[ri];
+        if (!awClear(x, y, 26)) continue;
+        var hereCity = inCityRect(x, y, 0);
+        if (!!hereCity !== !!targetCity) continue; /* mesmo lado da muralha */
+        if (targetCity && hereCity && hereCity.id !== targetCity.id) continue;
+        burst(player.x, player.y - 40, "#c4b5fd", 42, 300);
+        player.x = x; player.y = y; player.vx = 0; player.vy = 0;
+        camX = clamp(player.x - W / 2, 0, Math.max(0, WORLD_W - W));
+        camY = clamp(player.y - H / 2, 0, Math.max(0, WORLD_H - H));
+        burst(player.x, player.y - 40, "#ffd977", 42, 300);
+        floater(player.x, player.y - 92,
+          "O Guardião do Portal te deixou perto da missão ✨", "#c4b5fd", true);
+        return true;
+      }
+    }
+    return false;
+  }
+  /* preso no caminho: recalcula → desvia → portal → Guardião.
+     Nunca abandona a missão com "caminho bloqueado". */
+  function awRecover(q) {
+    autoWalk.stuckFixes = (autoWalk.stuckFixes || 0) + 1;
+    var fixes = autoWalk.stuckFixes;
+    if (fixes === 1) {
+      var direct = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+      if (direct) {
+        awSetPath(autoWalk, direct);
+        floater(player.x, player.y - 84, "Recalculando o caminho…", "#a7f3d0");
+        return;
+      }
+    }
+    if (fixes <= 2) {
+      var ddx = guideTarget.x - player.x, ddy = guideTarget.y - player.y;
+      var ddl = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+      var ux = ddx / ddl, uy = ddy / ddl;
+      var candidates = [
+        { x: player.x - uy * 190, y: player.y + ux * 190 },
+        { x: player.x + uy * 190, y: player.y - ux * 190 },
+        { x: player.x - uy * 300, y: player.y + ux * 300 },
+        { x: player.x + uy * 300, y: player.y - ux * 300 },
+        { x: player.x - ux * 190, y: player.y - uy * 190 },
+        { x: player.x + ux * 190, y: player.y + uy * 190 }
+      ];
+      var bestPath = null, bestLen = 1e18;
+      candidates.forEach(function (cand) {
+        cand.x = clamp(cand.x, 70, WORLD_W - 70);
+        cand.y = clamp(cand.y, 70, WORLD_H - 70);
+        if (!awClear(cand.x, cand.y, 26)) return;
+        var toDetour = awFindPath(player.x, player.y, cand.x, cand.y);
+        if (!toDetour) return;
+        var rest = awFindPath(cand.x, cand.y, guideTarget.x, guideTarget.y);
+        if (!rest) return;
+        var len = 0, px = player.x, py = player.y;
+        toDetour.concat(rest).forEach(function (pt) {
+          len += dist2(px, py, pt.x, pt.y); px = pt.x; py = pt.y;
+        });
+        if (len < bestLen) { bestLen = len; bestPath = toDetour.concat(rest); }
+      });
+      if (bestPath) {
+        awSetPath(autoWalk, bestPath);
+        floater(player.x, player.y - 84, "Desviando do obstáculo…", "#a7f3d0");
+        return;
+      }
+    }
+    if (fixes <= 3 && autoWalk.travels < 8) {
+      var plan = awTravelPlan(guideTarget, true);
+      if (plan) {
+        awDoTravel(plan);
+        guideTarget = questGuideTarget(q) || guideTarget;
+        autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
+        var after = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+        if (after) { awSetPath(autoWalk, after); return; }
+      }
+    }
+    if (awRescueNearTarget()) {
+      autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
+      var last = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+      awSetPath(autoWalk, last || [{ x: guideTarget.x, y: guideTarget.y }]);
+      return;
+    }
+    /* nem o Guardião achou ponto: continua tentando pelo caminho direto */
+    autoWalk.stuckFixes = 0;
+    var retry = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+    awSetPath(autoWalk, retry || [{ x: guideTarget.x, y: guideTarget.y }]);
   }
   function awArriveRadius(kind) {
     return kind === "mob" ? 118 : kind === "npc" ? 122 : kind === "gather" ? 80 :
@@ -12198,33 +12493,33 @@
     }
     if (!autoWalk) autoWalk = { travels: 0 };
     var traveled = null;
-    if (allowTravel && autoWalk.travels < 6) {
-      var plan = awTravelPlan(guideTarget);
+    if ((allowTravel || dungeon) && autoWalk.travels < 8) {
+      var plan = awTravelPlan(guideTarget, !!dungeon);
       if (plan) {
-        autoWalk.travels++;
-        var cost = plan.cost || 0, paid = 0;
-        if (cost > 0 && coins >= cost) { coins -= cost; paid = cost; }
-        burst(player.x, player.y - 40, "#c4b5fd", 42, 300);
-        if (plan.city) travelToCity(plan.city);
-        else travelToPoint(plan.x, plan.y, plan.name.toUpperCase(),
-          "Você viajou pelo portal do Guardião para perto da missão.");
-        traveled = plan.name + (paid ? " (−" + paid + " moedas do portal)" :
-          cost > 0 ? " (o Guardião liberou a passagem pela missão)" : "");
+        traveled = awDoTravel(plan);
         guideTarget = questGuideTarget(q) || guideTarget;
       }
     }
     autoWalk.phase = "walk";
     autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
-    autoWalk.path = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
-    if (!autoWalk.path) {
-      autoWalk = null;
-      announce("CAMINHO BLOQUEADO", "Não achei passagem até " + guideTarget.label + ". Ande um pouco e toque em Fazer missão de novo.", 3);
-      refreshUtility();
-      return traveled;
+    var path = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+    if (!path && autoWalk.travels < 8) {
+      var plan2 = awTravelPlan(guideTarget, true);
+      if (plan2) {
+        traveled = awDoTravel(plan2);
+        guideTarget = questGuideTarget(q) || guideTarget;
+        autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
+        path = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
+      }
     }
-    autoWalk.wp = 0;
+    if (!path) {
+      awRescueNearTarget();
+      path = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y) ||
+             [{ x: guideTarget.x, y: guideTarget.y }];
+    }
+    awSetPath(autoWalk, path);
     autoWalk.progress = questProgress(q);
-    autoWalk.resumeT = 0; autoWalk.stuckT = 0; autoWalk.stuckFixes = 0;
+    autoWalk.resumeT = 0; autoWalk.stuckFixes = 0; autoWalk.fixRemain = null;
     autoWalk.repathCd = 0; autoWalk.checkT = 0; autoWalk.announcedArrive = false;
     autoWalk.lastX = player.x; autoWalk.lastY = player.y;
     refreshUtility();
@@ -12310,6 +12605,8 @@
       return null;
     }
     if (autoWalk.phase === "wait") {
+      if (guideTarget && dist2(player.x, player.y, guideTarget.x, guideTarget.y) >
+          awArriveRadius(guideTarget.kind) + 170) { awRetarget(q, true); return null; }
       autoWalk.checkT -= dt;
       if (autoWalk.checkT <= 0) {
         autoWalk.checkT = 0.8;
@@ -12322,7 +12619,7 @@
       }
       return null;
     }
-    /* fase walk: segue o caminho desviando dos obstáculos */
+    /* fase walk: segue o caminho desviando de parede/portão/ponte/água */
     if (dist2(player.x, player.y, autoWalk.lastX, autoWalk.lastY) > 720) {
       awRetarget(q, false); /* teleporte manual no meio: recalcula daqui */
       return null;
@@ -12330,88 +12627,46 @@
     autoWalk.lastX = player.x; autoWalk.lastY = player.y;
     if (!guideTarget) { awRetarget(q, false); return null; }
     autoWalk.repathCd -= dt;
+    var distT = dist2(player.x, player.y, guideTarget.x, guideTarget.y);
+    if (distT <= awArriveRadius(guideTarget.kind)) { awArrived(q); return null; }
     var targetMoved = dist2(guideTarget.x, guideTarget.y, autoWalk.tx, autoWalk.ty);
-    if (guideTarget.kind === "mob" && dist2(player.x, player.y, guideTarget.x, guideTarget.y) < 280 &&
+    if (guideTarget.kind === "mob" && distT < 320 &&
         awLos(player.x, player.y, guideTarget.x, guideTarget.y)) {
-      autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
-      autoWalk.path = [{ x: guideTarget.x, y: guideTarget.y }];
-      autoWalk.wp = 0;
-    } else if (targetMoved > 95 && autoWalk.repathCd <= 0) {
-      autoWalk.repathCd = 0.7;
+      /* mob perto e visível: vai direto nele, sem zigue-zague */
+      if (!autoWalk.direct || targetMoved > 42) {
+        autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
+        autoWalk.direct = true;
+        awSetPath(autoWalk, [{ x: guideTarget.x, y: guideTarget.y }]);
+      }
+    } else if (targetMoved > 80 && autoWalk.repathCd <= 0) {
+      autoWalk.repathCd = 0.55;
       var newPath = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
       if (newPath) {
         autoWalk.tx = guideTarget.x; autoWalk.ty = guideTarget.y;
-        autoWalk.path = newPath;
-        autoWalk.wp = 0;
+        autoWalk.direct = false;
+        awSetPath(autoWalk, newPath);
       }
     }
-    var distT = dist2(player.x, player.y, guideTarget.x, guideTarget.y);
-    if (distT <= awArriveRadius(guideTarget.kind)) { awArrived(q); return null; }
-    var path = autoWalk.path || [];
-    while (autoWalk.wp < path.length - 1 &&
-           dist2(player.x, player.y, path[autoWalk.wp].x, path[autoWalk.wp].y) < 48 &&
-           (dist2(player.x, player.y, path[autoWalk.wp].x, path[autoWalk.wp].y) < 30 ||
-            awLos(player.x, player.y, path[autoWalk.wp + 1].x, path[autoWalk.wp + 1].y))) autoWalk.wp++;
-    if (autoWalk.wp >= path.length) { awArrived(q); return null; }
-    var wp = path[autoWalk.wp];
-    /* preso de verdade: parado OU andando sem chegar mais perto do
-       ponto (orbitando parede/árvore). Recalcula com desvio lateral
-       alternado; só desiste depois de várias tentativas. */
-    var wpDist = dist2(player.x, player.y, wp.x, wp.y);
-    if (autoWalk.bestWpDist == null || wpDist < autoWalk.bestWpDist - 8) {
-      autoWalk.bestWpDist = wpDist; autoWalk.stuckT = 0;
-    } else if (wpDist > 60) {
-      autoWalk.stuckT += dt;
-      if (autoWalk.stuckT > ((player.speedNow || 0) < 15 ? 1.4 : 2.6)) {
-        autoWalk.stuckT = 0;
-        autoWalk.bestWpDist = null;
-        autoWalk.stuckFixes = (autoWalk.stuckFixes || 0) + 1;
-        if (autoWalk.stuckFixes > 5) {
-          autoWalk = null;
-          announce("CAMINHO BLOQUEADO", "Não achei passagem até " + guideTarget.label + ". Ande um pouco e toque em Fazer missão de novo.", 3);
-          return null;
-        }
-        var ddx = guideTarget.x - player.x, ddy = guideTarget.y - player.y;
-        var ddl = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
-        var ux = ddx / ddl, uy = ddy / ddl;
-        var side = autoWalk.stuckFixes % 2 ? 1 : -1;
-        var candidates = [
-          { x: player.x - uy * 170 * side, y: player.y + ux * 170 * side },
-          { x: player.x + uy * 170 * side, y: player.y - ux * 170 * side },
-          { x: player.x - uy * 260 * side, y: player.y + ux * 260 * side },
-          { x: player.x + uy * 260 * side, y: player.y - ux * 260 * side },
-          { x: player.x + ux * 170, y: player.y + uy * 170 },
-          { x: player.x - ux * 170, y: player.y - uy * 170 }
-        ];
-        var chosen = null, chosenPath = null;
-        for (var ci = 0; ci < candidates.length && !chosen; ci++) {
-          var cand = candidates[ci];
-          cand.x = clamp(cand.x, 70, WORLD_W - 70);
-          cand.y = clamp(cand.y, 70, WORLD_H - 70);
-          if (pointBlocked(cand.x, cand.y, 24)) continue;
-          if (!awFree(Math.floor(cand.x / AW_CELL), Math.floor(cand.y / AW_CELL))) continue;
-          var toDetour = awFindPath(player.x, player.y, cand.x, cand.y);
-          if (!toDetour) continue;
-          var rest = awFindPath(cand.x, cand.y, guideTarget.x, guideTarget.y);
-          if (!rest) continue;
-          chosen = cand; chosenPath = toDetour.concat(rest);
-        }
-        if (!chosen) {
-          var direct = awFindPath(player.x, player.y, guideTarget.x, guideTarget.y);
-          if (!direct) {
-            autoWalk = null;
-            announce("CAMINHO BLOQUEADO", "Não achei passagem até " + guideTarget.label + ". Ande um pouco e toque em Fazer missão de novo.", 3);
-            return null;
-          }
-          autoWalk.path = direct;
-        } else autoWalk.path = chosenPath;
-        autoWalk.wp = 0;
-        path = autoWalk.path; wp = path[0];
-        floater(player.x, player.y - 84, "Desviando do obstáculo…", "#a7f3d0");
-      }
+    /* progrediu bem desde a última recuperação: zera a escalada */
+    var remainNow = awPathRemaining(autoWalk);
+    if (autoWalk.fixRemain == null) autoWalk.fixRemain = remainNow;
+    else if (remainNow < autoWalk.fixRemain - 280) {
+      autoWalk.fixRemain = remainNow;
+      autoWalk.stuckFixes = 0;
     }
-    var dx = wp.x - player.x, dy = wp.y - player.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-    return { x: dx / d, y: dy / d };
+    if (awStuckCheck(autoWalk, dt, distT, awArriveRadius(guideTarget.kind))) {
+      awRecover(q);
+      return null;
+    }
+    var dir = awSteer(autoWalk, guideTarget.x, guideTarget.y, dt);
+    if (!dir) {
+      /* fim do caminho mas longe do objetivo: recupera, não finge chegada */
+      if (dist2(player.x, player.y, guideTarget.x, guideTarget.y) >
+          awArriveRadius(guideTarget.kind) + 25) awRecover(q);
+      else awArrived(q);
+      return null;
+    }
+    return dir;
   }
   function startQuestGuide(q) {
     if (!q || questState[q.id] === "claimed" || !player) return;
@@ -12423,6 +12678,7 @@
     }
     if (!acceptQuest(q)) return;
     guideQuestId = q.id;
+    guideTarget = null;
     autoWalk = { travels: 0, phase: "walk" };
     closePanelToFight();
     var traveled = awRetarget(q, true);
@@ -13466,9 +13722,9 @@
     }
     if (flying) { flying = false; flyTargetAlt = 0; if (isFlyingMount()) mounted = false; }
     cancelAutoWalk(false);
-    var path = (typeof awFindPath === "function") ? awFindPath(player.x, player.y, tx, ty) : null;
-    tapWalk = { target: t, path: path && path.length ? path : [{ x: tx, y: ty }], wp: 0,
-      repathCd: 0, stuckT: 0, lastX: player.x, lastY: player.y };
+    var path = awFindPath(player.x, player.y, tx, ty);
+    tapWalk = { target: t, repathCd: 0, fixes: 0, tx: tx, ty: ty };
+    awSetPath(tapWalk, path && path.length ? path : [{ x: tx, y: ty }]);
     floater(player.x, player.y - 92, "🚶 Indo até " + tapTargetName(t) + "… (joystick cancela)", "#ffe9a8", true);
     return true;
   }
@@ -13540,30 +13796,37 @@
       return null;
     }
     tapWalk.repathCd -= dt;
-    var moved = dist2(player.x, player.y, tapWalk.lastX, tapWalk.lastY);
-    tapWalk.lastX = player.x; tapWalk.lastY = player.y;
-    if (moved < 4) tapWalk.stuckT += dt; else tapWalk.stuckT = 0;
-    if (tapWalk.stuckT > 2.4) {
-      tapWalk = null;
-      floater(player.x, player.y - 84, "Caminho bloqueado — ande um pouco e dê 2 toques de novo", "#fda4af", true);
+    /* alvo se mexeu (NPC passeando/mob): recalcula de vez em quando */
+    if (tapWalk.repathCd <= 0 && dist2(tx, ty, tapWalk.tx, tapWalk.ty) > 90) {
+      tapWalk.repathCd = 0.6;
+      var np = awFindPath(player.x, player.y, tx, ty);
+      if (np && np.length) { tapWalk.tx = tx; tapWalk.ty = ty; awSetPath(tapWalk, np); }
+    }
+    /* preso/orbitando: recalcula e desvia em vez de desistir */
+    if (awStuckCheck(tapWalk, dt, d, arriveR)) {
+      tapWalk.fixes = (tapWalk.fixes || 0) + 1;
+      if (tapWalk.fixes > 4) {
+        tapWalk = null;
+        floater(player.x, player.y - 84, "Não achei passagem — ande um pouco e dê 2 toques de novo", "#fda4af", true);
+        return null;
+      }
+      var rp = awFindPath(player.x, player.y, tx, ty);
+      if (rp && rp.length) { tapWalk.tx = tx; tapWalk.ty = ty; awSetPath(tapWalk, rp); }
+      floater(player.x, player.y - 84, "Desviando do obstáculo…", "#a7f3d0");
       return null;
     }
-    var path = tapWalk.path || [];
-    var wp = path[Math.min(tapWalk.wp, path.length - 1)] || { x: tx, y: ty };
-    if (tapWalk.wp < path.length - 1 && dist2(player.x, player.y, wp.x, wp.y) < 46) {
-      tapWalk.wp++;
-      wp = path[tapWalk.wp];
+    var dir = awSteer(tapWalk, tx, ty, dt);
+    if (!dir) {
+      if (d <= arriveR + 80) { tapWalk = null; openTapTarget(t); }
+      else {
+        var rp2 = awFindPath(player.x, player.y, tx, ty);
+        if (rp2 && rp2.length) { tapWalk.tx = tx; tapWalk.ty = ty; awSetPath(tapWalk, rp2); }
+        else { tapWalk = null; openTapTarget(t); }
+      }
+      return null;
     }
-    /* alvo se mexeu (NPC passeando/mob): recalcula de vez em quando */
-    if (tapWalk.repathCd <= 0 && dist2(tx, ty, path[path.length - 1].x, path[path.length - 1].y) > 110) {
-      tapWalk.repathCd = 0.8;
-      var np = (typeof awFindPath === "function") ? awFindPath(player.x, player.y, tx, ty) : null;
-      if (np && np.length) { tapWalk.path = np; tapWalk.wp = 0; wp = np[0]; }
-    }
-    var dx = wp.x - player.x, dy = wp.y - player.y, dd = Math.sqrt(dx * dx + dy * dy) || 1;
-    return { x: dx / dd, y: dy / dd };
+    return dir;
   }
-
 
 
 
@@ -15837,7 +16100,7 @@
     if (!obstacleGrid) {
       obstacleGrid = {};
       OBSTACLES.forEach(function (o) {
-        var key = Math.floor(o.x / 240) + ":" + Math.floor(o.y / 240);
+        var key = (Math.floor(o.x / 240) + 64) * 512 + Math.floor(o.y / 240) + 64;
         (obstacleGrid[key] = obstacleGrid[key] || []).push(o);
       });
     }
@@ -15845,7 +16108,7 @@
     var cx = Math.floor(f.x / 240), cy = Math.floor(f.y / 240);
     for (var gy = cy - 1; gy <= cy + 1; gy++)
       for (var gx = cx - 1; gx <= cx + 1; gx++) {
-        var cell = obstacleGrid[gx + ":" + gy];
+        var cell = obstacleGrid[(gx + 64) * 512 + gy + 64];
         if (cell) for (var i = 0; i < cell.length; i++) obstacleScratch.push(cell[i]);
       }
     return obstacleScratch;
@@ -16294,7 +16557,7 @@
         else autoWalk.manualT = elapsed;
       } else {
         var awDir = awUpdate(dt);
-        if (awDir) { mx = awDir.x; my = awDir.y; mag = 1; pace = 1.24; }
+        if (awDir) { mx = awDir.x; my = awDir.y; mag = 1; pace = awDir.pace || 1.24; }
       }
     }
     if (tapWalk && state === "fight" && !f.dead && !autoWalk) {
@@ -16303,7 +16566,7 @@
         floater(f.x, f.y - 84, "Você assumiu o controle", "#ffe9a8", true);
       } else {
         var twDir = tapWalkUpdate(dt);
-        if (twDir) { mx = twDir.x; my = twDir.y; mag = 1; pace = 1.24; }
+        if (twDir) { mx = twDir.x; my = twDir.y; mag = 1; pace = twDir.pace || 1.24; }
       }
     }
     f.running = pace > 1.02 && mag > 0.03;
