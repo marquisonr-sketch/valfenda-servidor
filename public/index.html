@@ -8,7 +8,7 @@
 <title>Valfenda — Mundo Aberto, Cidades e Chefões</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -2867,8 +2867,8 @@
     H = Math.round(rh * scale);
     /* resolução nítida no celular (até 2.5x), sem redesenhar à toa quando
        nada mudou — trocar canvas.width apaga a tela e causa piscada. */
-    var dprCap = W < 560 ? (gfxTier >= 4 ? 3.4 : gfxTier === 3 ? 3.2 : gfxTier === 2 ? 3.0 : gfxTier === 1 ? 1.8 : 1.1)
-                             : (gfxTier >= 4 ? 3.0 : gfxTier === 3 ? 2.6 : gfxTier === 2 ? 2.4 : gfxTier === 1 ? 1.8 : 1.2);
+    var dprCap = W < 560 ? (gfxTier >= 4 ? 2.0 : gfxTier === 3 ? 1.8 : gfxTier === 2 ? 1.5 : gfxTier === 1 ? 1.25 : 1)
+                             : (gfxTier >= 4 ? 2.0 : gfxTier === 3 ? 1.8 : gfxTier === 2 ? 1.5 : gfxTier === 1 ? 1.25 : 1);
     var dpr = Math.min(window.devicePixelRatio || 1, dprCap) * (gfxTier >= 2 ? dynResScale : 1);
     currentDpr = dpr;
     var portraitNow = W < H;
@@ -2884,7 +2884,7 @@
     canvas.width = bw; canvas.height = bh;
     mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     mainCtx.imageSmoothingEnabled = true;
-    mainCtx.imageSmoothingQuality = "high";
+    mainCtx.imageSmoothingQuality = gfxTier >= 3 ? "high" : "medium";
   }
   fitCanvas();
   window.addEventListener("resize", fitCanvas);
@@ -2974,7 +2974,7 @@
   var audioLastRebuildAt = 0, audioClockSeen = -1, audioClockSeenAt = 0, audioLiveSince = 0;
   var audioFrozenChecks = 0, audioResumeTries = 0, audioSessionClaimed = false;
   var audioTimerOn = false, noiseBuf = null;
-  var activeVoices = 0, VOICE_CAP = 20; // teto rígido de vozes simultâneas
+  var activeVoices = 0, VOICE_CAP = 16; // teto rígido de vozes simultâneas
   function voiceStart(node) {
     activeVoices++;
     node.onended = function () { if (activeVoices > 0) activeVoices--; };
@@ -3167,7 +3167,7 @@
       audioWatchdog(performance.now());
       if (audioUnlocked && soundOn && musicOn && audioCtx.state === "running" &&
           typeof updateMusic === "function") updateMusic();
-    }, 40);
+    }, 75);
   }
   window.__valfendaAudio = function () {
     return { state: audioCtx ? audioCtx.state : "none", live: audioLive,
@@ -5282,7 +5282,7 @@
     if (!currentAccount || !player || !window.ValfendaOnline || !ValfendaOnline.conectado()) return;
     var moved = onlineLastX === null || Math.abs(player.x - onlineLastX) > 3 || Math.abs(player.y - onlineLastY) > 3;
     if (!moved && now - onlineLastPos < 2000) return;
-    if (now - onlineLastPos < 200) return;
+    if (now - onlineLastPos < 250) return;
     onlineLastPos = now; onlineLastX = player.x; onlineLastY = player.y;
     ValfendaOnline.enviarPosicao({
       x: Math.round(player.x), y: Math.round(player.y), z: Math.round((typeof flyAlt === "number" ? flyAlt : 0) * 100),
@@ -26997,8 +26997,12 @@
     G3.particlePts.geometry.attributes.color.needsUpdate = true;
   }
   function g3Resize() {
-    var rect = stageEl.getBoundingClientRect();
-    var tierCap = state === "menu" ? 1.25 : gfxTier >= 4 ? 2.25 : gfxTier === 3 ? 1.95 : gfxTier === 2 ? 1.65 : gfxTier === 1 ? 1.3 : 1;
+    var nowR = performance.now();
+    if (!G3._rect || nowR - (G3._rectAt || 0) > 500) {
+      G3._rect = stageEl.getBoundingClientRect(); G3._rectAt = nowR;
+    }
+    var rect = G3._rect;
+    var tierCap = state === "menu" ? 1.1 : gfxTier >= 4 ? 1.75 : gfxTier === 3 ? 1.5 : gfxTier === 2 ? 1.25 : gfxTier === 1 ? 1.1 : 0.85;
     var pr = Math.min(2.45, Math.min(window.devicePixelRatio || 1, tierCap) * (gfxTier >= 2 ? dynResScale : 1));
     if (G3.software) pr = Math.min(pr, 0.6); /* sem GPU: leve, sem travar */
     var key = Math.round(rect.width) + "x" + Math.round(rect.height) + "@" + pr.toFixed(2) + "|" + gfxTier + "|" + (state === "menu" ? "m" : "g");
@@ -27009,7 +27013,7 @@
     G3.camera.aspect = Math.max(0.3, rect.width / Math.max(1, rect.height));
     G3.camera.updateProjectionMatrix();
     G3.renderer.shadowMap.enabled = gfxTier >= 1 && !G3.software;
-    var shadowSize = gfxTier >= 4 ? 2048 : gfxTier === 3 ? 1536 : 1024;
+    var shadowSize = gfxTier >= 4 ? 1536 : gfxTier >= 2 ? 1024 : 512;
     if (G3.sun.shadow.mapSize.x !== shadowSize) {
       G3.sun.shadow.mapSize.set(shadowSize, shadowSize);
       if (G3.sun.shadow.map) { G3.sun.shadow.map.dispose(); G3.sun.shadow.map = null; }
@@ -27894,7 +27898,7 @@
   var minimapLastAt = 0;
   function drawMinimap() {
     var nowMs = performance.now();
-    if (nowMs - minimapLastAt < 170 && state !== "map") return; /* minimapa a ~6fps: liso e leve */
+    if (nowMs - minimapLastAt < 250 && state !== "map") return; /* minimapa a ~6fps: liso e leve */
     minimapLastAt = nowMs;
     var mm = hudEls.minimap, m = mm.getContext("2d");
     var mw = mm.width, mh = mm.height;
@@ -28040,7 +28044,7 @@
   }
   var hudLastUpdate = 0;
   function updateHud(now) {
-    if (!player || now - hudLastUpdate < 90) return;
+    if (!player || now - hudLastUpdate < 140) return;
     hudLastUpdate = now;
     tickBuffs();
     renderBuffBar();
@@ -28390,7 +28394,7 @@
   function frame(now) {
     var workT0 = performance.now();
     var dtRaw = (now - last) / 1000;
-    var dt = Math.min(0.05, dtRaw);
+    var dt = dtRaw > 0.25 ? 0.016 : Math.min(0.05, dtRaw);
     last = now;
     /* qualidade adaptativa: se o celular sofrer, baixa resolução/efeitos
        sozinho; se sobrar força, volta ao máximo — sem travar */
@@ -28401,11 +28405,11 @@
         /* Automática pelo tempo real de desenho: recua rápido se pesar,
            sobe um nível por vez só com folga de sobra (histerese larga:
            não oscila no meio da luta) e pode chegar ao ✦ Avançado. */
-        var wantTier = gfxTier;
-        if (gfxWorkEma > 30 && gfxTimer > 0.5) wantTier = 0;
-        else if (gfxWorkEma > 17.2 && gfxTimer > 0.7) wantTier = Math.max(0, gfxTier - 1);
-        else if (gfxTier < 4 && gfxTimer > 3 && !G3.software &&
-                 gfxWorkEma < (gfxTier === 0 ? 17 : gfxTier === 1 ? 14.5 : gfxTier === 2 ? 12 : 10.5))
+        var wantTier = Math.min(gfxTier, 3);
+        if (gfxWorkEma > 26 && gfxTimer > 0.35) wantTier = Math.max(0, gfxTier - 2);
+        else if (gfxWorkEma > 16.5 && gfxTimer > 0.5) wantTier = Math.max(0, gfxTier - 1);
+        else if (gfxTier < 3 && gfxTimer > 5 && !G3.software &&
+                 gfxWorkEma < (gfxTier === 0 ? 13 : gfxTier === 1 ? 11 : 9))
           wantTier = gfxTier + 1;
         if (wantTier !== gfxTier) { gfxTimer = 0; applyGfxTier(wantTier); }
       }
@@ -28437,7 +28441,7 @@
     var steps = dtRaw > 0.04 ? 1 : Math.min(2, Math.max(1, Math.ceil(dt / 0.0167))); /* atrasou: 1 passo, sem espiral de travamento */
     try {
       for (var si = 0; si < steps; si++) update(dt / steps);
-      if (currentAccount && state !== "menu" && state !== "end" && now - lastAccountSave > 6000)
+      if (currentAccount && state !== "menu" && state !== "end" && now - lastAccountSave > 12000)
         saveAccountProgress(); /* salva lutando E nos painéis (loja, buffer, missões...) */
       render();
       drawAppearancePreview();
@@ -28465,11 +28469,11 @@
          pesa, recua um pouco a resolução antes de perder efeitos;
          se sobra fôlego, volta à nitidez máxima — sem travar */
       dynResTimer += Math.min(0.1, dtRaw);
-      if (dynResTimer > 1.1) {
+      if (dynResTimer > 0.8) {
         dynResTimer = 0;
         var nextScale = dynResScale;
         var maxScale = gfxMode === "auto" ? 1 : 1.14;
-        if (gfxWorkEma > 18.5 && dynResScale > 0.8) nextScale = Math.max(0.8, dynResScale - 0.06);
+        if (gfxWorkEma > 17 && dynResScale > 0.72) nextScale = Math.max(0.72, dynResScale - 0.08);
         else if (gfxWorkEma < 8 && dynResScale < maxScale) nextScale = Math.min(maxScale, dynResScale + 0.04);
         else if (gfxWorkEma < 11.5 && dynResScale < 1) nextScale = Math.min(1, dynResScale + 0.06);
         if (nextScale !== dynResScale) { dynResScale = nextScale; lastFitKey = ""; fitCanvas(); }

@@ -8,6 +8,7 @@ window.ValfendaOnline = (() => {
   let reconectarTimer = null, tentativas = 0, fecharDeProposito = false;
   let jogadores = {}, ultimoSaveHash = '', saveTimer = null, naoLidas = 0, chatAberto = false;
   let alvoAtual = null; // login do player selecionado (target de PvP)
+  let seloChave = '', alvoChave = '', ultimoSaveRaw = '';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -39,6 +40,12 @@ window.ValfendaOnline = (() => {
   }
   function desenharSelo() {
     if (!document.body) return;
+    const chaveSelo = (ws && ws.readyState === 1 ? '1' : '0') + ':' +
+      Object.keys(jogadores).length + ':' + (document.getElementById('valfendaOnlineSelo') || {}).dataset?.aberto +
+      (document.getElementById('valfendaOnlineSelo')?.dataset.aberto === '1'
+        ? ':' + Object.values(jogadores).map((j) => j.login + j.level).join(',') : '');
+    if (chaveSelo === seloChave) return;
+    seloChave = chaveSelo;
     const el = selo();
     const lista = Object.values(jogadores);
     const conectado = !!(ws && ws.readyState === 1);
@@ -107,6 +114,9 @@ window.ValfendaOnline = (() => {
     const el = painelAlvo(); if (!el) return;
     const j = alvoAtual ? jogadores[alvoAtual] : null;
     if (!j) { el.style.display = 'none'; return; }
+    const chaveAlvo = j.login + ':' + Math.round(j.hp || 0) + '/' + Math.round(j.maxHp || 0) + ':' + (j.level || 1);
+    if (chaveAlvo === alvoChave && el.style.display === 'flex') return;
+    alvoChave = chaveAlvo;
     const pct = j.maxHp ? Math.max(0, Math.min(100, (j.hp || 0) / j.maxHp * 100)) : 100;
     el.querySelector('#valfendaAlvoInfo').textContent = '🎯 ' + (j.name || j.login) + ' · Nv ' + (j.level || 1) +
       (j.maxHp ? ' · HP ' + Math.max(0, Math.round(j.hp || 0)) + '/' + Math.round(j.maxHp) : '');
@@ -125,7 +135,7 @@ window.ValfendaOnline = (() => {
   }
   function limparAlvo(avisarServidor) {
     const tinha = !!alvoAtual;
-    alvoAtual = null;
+    alvoAtual = null; alvoChave = '';
     desenharAlvo();
     if (tinha && avisarServidor !== false) enviar({ tipo: 'selecionar-alvo', alvo: '' });
     if (tinha && callbacks.aoSelecionarAlvo) callbacks.aoSelecionarAlvo(null);
@@ -191,7 +201,7 @@ window.ValfendaOnline = (() => {
       if (!fecharDeProposito && token) {
         tentativas += 1;
         const espera = Math.min(15000, 1000 * Math.pow(1.7, Math.min(tentativas, 6)));
-        reconectarTimer = setTimeout(() => conectar(token, callbacks), espera);
+        reconectarTimer = setTimeout(() => conectar(token, callbacks), espera + Math.random() * 600);
       }
     };
     ws.onerror = () => { try { ws.close(); } catch (e) { /* reconecta no onclose */ } };
@@ -206,7 +216,10 @@ window.ValfendaOnline = (() => {
   // conta do servidor, para continuar em outro aparelho com o mesmo login.
   function saveLocal() {
     try {
-      const store = JSON.parse(localStorage.getItem('elfoOrcContasV1') || '{}');
+      const raw = localStorage.getItem('elfoOrcContasV1') || '{}';
+      if (raw === ultimoSaveRaw) return null; // nada mudou: sem parse nem hash
+      ultimoSaveRaw = raw;
+      const store = JSON.parse(raw);
       if (roleAtual === 'admin') {
         return store.adminSave ? { save: store.adminSave, updatedAt: Date.now() } : null;
       }
@@ -229,10 +242,10 @@ window.ValfendaOnline = (() => {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ save: local.save, updatedAt: local.updatedAt }),
       });
-      if (r.ok) ultimoSaveHash = chave;
-    } catch (e) { /* sem rede: tenta de novo no próximo ciclo */ }
+      if (r.ok) ultimoSaveHash = chave; else ultimoSaveRaw = '';
+    } catch (e) { ultimoSaveRaw = ''; /* sem rede: tenta de novo no próximo ciclo */ }
   }
-  saveTimer = setInterval(() => sincronizarSave(false), 8000);
+  saveTimer = setInterval(() => sincronizarSave(false), 15000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') sincronizarSave(true);
   });
