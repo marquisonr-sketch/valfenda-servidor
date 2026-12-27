@@ -32,6 +32,18 @@ outros jogadores no mesmo mundo. Ele já traz:
   do tamanho do herói; diárias/rápidas e capítulos da história também
   mostram/escalam pelo level. Missão já aceita de save antigo continua
   valendo, para ninguém perder progresso.
+- **Fazer missão vai direto, sem travar**: ao tocar em **Fazer missão** o
+  herói anda sozinho até o objetivo pelo caminho certo — sai e entra
+  pelos **portões**, atravessa **pontes** pelo meio, desvia de casas,
+  lojas, árvores e água, e pega o **teletransporte sozinho** quando a
+  missão é em outra cidade/área longe, continuando andando até o mob,
+  drop, colheita ou NPC (e volta ao aldeão da recompensa ao completar).
+  Grade de caminho fina marcada pela colisão real, mira à frente sem
+  orbitar ponto/parede (também montado e com FPS baixo) e alvo travado
+  sem trocar de mob no meio. Se prender mesmo assim, ele recalcula,
+  desvia, usa o portal e, só no último caso, o Guardião deixa o herói
+  perto da missão — nunca abandona com "caminho bloqueado". Os **2
+  toques** para falar/abrir usam o mesmo caminho.
 - **Mobs pacíficos até serem atacados**: mob comum e chefão do mundo não
   perseguem nem atacam por proximidade — só revidam depois que o player
   atacar eles primeiro (grupo/pet/guardas não começam a briga). Cidade
