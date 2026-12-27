@@ -35,10 +35,20 @@ async function loadAccounts() {
   try { accounts = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8')); }
   catch { accounts = {}; }
 }
-let saveTimer = null;
+let saveTimer = null, saveEmAndamento = false, savePendente = false;
 function saveAccounts() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    if (saveEmAndamento) { savePendente = true; return; }
+    saveEmAndamento = true;
+    try { await gravarContas(); } finally {
+      saveEmAndamento = false;
+      if (savePendente) { savePendente = false; saveAccounts(); }
+    }
+  }, 2000);
+}
+async function gravarContas() {
+  {
     if (UPSTASH_URL && UPSTASH_TOKEN) {
       try {
         await fetch(`${UPSTASH_URL}/set/valfenda:accounts`, {
@@ -50,13 +60,24 @@ function saveAccounts() {
       } catch (e) { console.error('Upstash (escrita):', e.message); }
     }
     try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+      await fs.promises.mkdir(DATA_DIR, { recursive: true });
+      await fs.promises.writeFile(ACCOUNTS_FILE, JSON.stringify(accounts));
     } catch (e) { console.error('Salvar contas:', e.message); }
-  }, 300);
+  }
 }
 function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+function hashPasswordAsync(password, salt) {
+  return new Promise((resolve, reject) =>
+    crypto.scrypt(password, salt, 64, (e, k) => e ? reject(e) : resolve(k.toString('hex'))));
+}
+async function checkPasswordAsync(login, password) {
+  const a = accounts[login];
+  if (!a) return false;
+  const h = Buffer.from(await hashPasswordAsync(password, a.salt), 'hex');
+  const stored = Buffer.from(a.hash, 'hex');
+  return h.length === stored.length && crypto.timingSafeEqual(h, stored);
 }
 function createAccount(login, password, role) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -103,12 +124,39 @@ function sendJson(res, code, obj) {
 }
 function readBody(req, limit) {
   return new Promise((resolve) => {
-    let data = '';
-    req.on('data', (c) => { data += c; if (data.length > (limit || 16384)) req.destroy(); });
-    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
+    const partes = []; let total = 0, estourou = false;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > (limit || 16384)) { estourou = true; req.destroy(); return; }
+      partes.push(c);
+    });
+    req.on('end', () => {
+      if (estourou) return resolve({});
+      try { resolve(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}')); }
+      catch { resolve({}); }
+    });
+    req.on('error', () => resolve({}));
   });
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+const cacheEstatico = new Map(); // caminho -> {mtimeMs, size, data, gz, etag}
+async function arquivoEstatico(full) {
+  let st;
+  try { st = await fs.promises.stat(full); } catch { return null; }
+  if (!st.isFile()) return null;
+  const atual = cacheEstatico.get(full);
+  if (atual && atual.mtimeMs === st.mtimeMs && atual.size === st.size) return atual;
+  const data = await fs.promises.readFile(full);
+  const gz = data.length > 1024
+    ? await new Promise((resolve) => zlib.gzip(data, { level: 9 },
+        (e, out) => resolve(e ? null : out)))
+    : null;
+  const entrada = { mtimeMs: st.mtimeMs, size: st.size, data, gz,
+    etag: '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"' };
+  cacheEstatico.set(full, entrada);
+  return entrada;
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -132,7 +180,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/login' && req.method === 'POST') {
     const { login, password } = await readBody(req);
     const l = String(login || '').trim().toLowerCase();
-    if (!accounts[l] || !checkPassword(l, String(password || ''))) {
+    if (!accounts[l] || !(await checkPasswordAsync(l, String(password || '')))) {
       return sendJson(res, 401, { erro: 'Login ou senha errados.' });
     }
     return sendJson(res, 200, { ok: true, token: newSession(l), login: l, role: accounts[l].role, player: accounts[l].player, save: accounts[l].save || null, saveUpdatedAt: accounts[l].saveUpdatedAt || 0 });
@@ -158,28 +206,31 @@ const server = http.createServer(async (req, res) => {
     }
     return sendJson(res, 200, { ok: true, saveUpdatedAt: accounts[login].saveUpdatedAt });
   }
-  // Arquivos estáticos da pasta public/ (o jogo Valfenda completo)
+  // Arquivos estáticos da pasta public/ (o jogo Valfenda completo).
+  // Cache em memória com gzip feito UMA vez: antes cada abertura lia e
+  // recomprimia ~4,7 MB no servidor grátis, travando todo mundo junto.
   let file = url.pathname === '/' ? '/index.html' : url.pathname;
   const full = path.normalize(path.join(__dirname, 'public', file));
   if (!full.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end('Proibido'); }
-  fs.readFile(full, (err, data) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Não encontrado'); }
-    const headers = {
-      'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
-      // O jogo é um HTML grande: gzip deixa o primeiro carregamento bem mais leve.
-      'Cache-Control': file === '/index.html' ? 'no-cache' : 'public, max-age=3600',
-      Vary: 'Accept-Encoding',
-    };
-    if (data.length > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
-      headers['Content-Encoding'] = 'gzip';
-      return zlib.gzip(data, { level: 6 }, (e, gz) => {
-        if (e) { delete headers['Content-Encoding']; res.writeHead(200, headers); return res.end(data); }
-        res.writeHead(200, headers); res.end(gz);
-      });
-    }
-    res.writeHead(200, headers);
-    res.end(data);
-  });
+  const entrada = await arquivoEstatico(full);
+  if (!entrada) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Não encontrado'); }
+  const headers = {
+    'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
+    'Cache-Control': file === '/index.html' ? 'no-cache' : 'public, max-age=3600',
+    ETag: entrada.etag,
+    Vary: 'Accept-Encoding',
+  };
+  if (req.headers['if-none-match'] === entrada.etag) {
+    res.writeHead(304, headers); return res.end();
+  }
+  if (entrada.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = entrada.gz.length;
+    res.writeHead(200, headers); return res.end(entrada.gz);
+  }
+  headers['Content-Length'] = entrada.data.length;
+  res.writeHead(200, headers);
+  res.end(entrada.data);
 });
 
 // ---------- WebSocket (implementação mínima, só texto) ----------
@@ -215,7 +266,8 @@ server.on('upgrade', (req, socket) => {
   for (const [oldSocket, oldClient] of clients) {
     if (oldClient.login === login) { wsSend(oldSocket, { tipo: 'chat', de: 'Valfenda', texto: 'Sua conta entrou em outro aparelho.' }); oldSocket.end(); }
   }
-  const client = { login, role: accounts[login].role, player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null };
+  try { socket.setNoDelay(true); } catch { /* ok */ }
+  const client = { login, role: accounts[login].role, lastSeen: Date.now(), player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null };
   clients.set(socket, client);
   wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList() });
   broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
@@ -223,7 +275,9 @@ server.on('upgrade', (req, socket) => {
 
   let buffer = Buffer.alloc(0);
   socket.on('data', (chunk) => {
-    buffer = Buffer.concat([buffer, chunk]);
+    client.lastSeen = Date.now();
+    if (buffer.length + chunk.length > 131072) { socket.destroy(); return; }
+    buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
     for (;;) {
       if (buffer.length < 2) return;
       const opcode = buffer[0] & 0x0f;
@@ -238,7 +292,9 @@ server.on('upgrade', (req, socket) => {
       let payload = buffer.subarray(offset + maskLen, offset + maskLen + len);
       if (masked) {
         const mask = buffer.subarray(offset, offset + 4);
-        payload = Buffer.from(payload.map((b, i) => b ^ mask[i % 4]));
+        const aberto = Buffer.allocUnsafe(payload.length);
+        for (let i = 0; i < payload.length; i++) aberto[i] = payload[i] ^ mask[i & 3];
+        payload = aberto;
       }
       buffer = buffer.subarray(offset + maskLen + len);
       if (opcode === 0x8) { socket.end(); return; }        // fechar
@@ -285,7 +341,15 @@ function handleMessage(socket, client, msg) {
     if (msg.cape !== undefined) client.player.cape = msg.cape === 'none' ? 'none' : hex(msg.cape);
     if (msg.beard !== undefined) client.player.beard = String(msg.beard || '').slice(0, 20);
     if (msg.weapon) client.player.weapon = String(msg.weapon).slice(0, 20);
-    broadcast({ tipo: 'posicao', jogador: publicPlayer(client) }, socket);
+    const pacotePos = { tipo: 'posicao', jogador: publicPlayer(client) };
+    for (const [s2, c2] of clients) {
+      if (s2 === socket) continue;
+      const perto = Math.abs(c2.player.x - client.player.x) < 2600 &&
+                    Math.abs(c2.player.y - client.player.y) < 2600;
+      if (perto || c2.targetLogin === client.login || client.targetLogin === c2.login) {
+        wsSend(s2, pacotePos);
+      }
+    }
   } else if (msg.tipo === 'selecionar-alvo') {
     // Target de PvP: só vale o player tocado/selecionado pelo atacante.
     const alvoLogin = String(msg.alvo || '').toLowerCase();
@@ -370,6 +434,16 @@ function handleMessage(socket, client, msg) {
     broadcast({ tipo: 'chat', de: client.player.name, login: client.login, role: client.role, texto });
   }
 }
+
+// Ping periódico: derruba conexão morta (celular que sumiu da rede)
+// para não ficar player fantasma online nem socket vazando.
+setInterval(() => {
+  const agora = Date.now();
+  for (const [socket, client] of clients) {
+    if (agora - (client.lastSeen || 0) > 90000) { try { socket.destroy(); } catch { /* ok */ } continue; }
+    try { socket.write(Buffer.from([0x89, 0])); } catch { /* fecha no erro */ }
+  }
+}, 30000).unref?.();
 
 // ---------- Início ----------
 loadAccounts().then(() => {

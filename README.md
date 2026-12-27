@@ -119,3 +119,13 @@ Depois abra `http://localhost:3000`.
   HTML exportado mais novo do Valfenda.
 - `render.yaml` — configuração pronta para o Render.
 - `.env.example` — exemplo das variáveis (sem senhas reais).
+
+## Rodada de performance (rodando liso)
+- Servidor entrega o jogo do cache em memória com gzip feito uma vez
+  (antes lia e recomprimia ~4,7 MB a cada abertura) + ETag/304.
+- Login com hash assíncrono, save com debounce maior e escrita sem
+  travar, posição online só para quem está perto, ping que derruba
+  conexão morta (sem player fantasma).
+- Jogo: resolução 2D/3D e sombras mais leves no celular, qualidade
+  automática recuando rápido quando pesa (Avançado só manual), HUD/
+  minimapa/autosave menos frequentes, menos vozes de som ao mesmo tempo.
