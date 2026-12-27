@@ -251,6 +251,10 @@
   .quest .prog i { display: block; height: 100%; background: linear-gradient(90deg,#2e9e5b,#8fe3b0); }
   .quest .tag { float: right; font-weight: 800; font-size: 13px; color: #ffd977; }
   .quest.done { border-color: rgba(143,227,176,.65); }
+  .quest.locked { opacity: .72; border-style: dashed; }
+  .quest.locked .tag { color: #fca5a5; }
+  .quest-level-head { margin: 10px 2px 2px; font-family: "Cinzel", serif; font-weight: 900; color: #ffd977; font-size: 16px; }
+  .quest-level-note { margin: 0 2px 4px; font-size: 13.5px; font-weight: 700; color: #c9d6cd; }
   .panel textarea {
     width: 100%; min-height: 74px; resize: vertical; border-radius: 10px; padding: 10px;
     font: 600 13px ui-monospace, monospace; color: #eef3ec; user-select: text; -webkit-user-select: text;
@@ -1587,7 +1591,6 @@
   body.combat-focus .toolbar,body.combat-focus .cam-btns{ opacity:.68; }
   body.combat-focus .toolbar:hover,body.combat-focus .cam-btns:hover{ opacity:1; }
   body.combat-focus .utility:not(.open) .util-btn{ opacity:.5; }
-  body.combat-focus .utility:not(.open) #btnInteract.ready{ opacity:1; }
   body.combat-focus .admin-bar{ opacity:.5; }
   body.combat-focus .player-frame{ border-color:#f2c14e; box-shadow:inset 0 1px 0 rgba(255,233,168,.4),0 0 0 1px rgba(153,27,27,.75),0 10px 26px rgba(0,0,0,.62); }
   body.combat-focus[data-state="fight"] .skillbar{ border-color:rgba(242,193,78,.95); box-shadow:0 0 0 1px rgba(153,27,27,.55),0 16px 38px rgba(0,0,0,.68); }
@@ -1627,7 +1630,7 @@
     .cam-btns{ top:176px; }
   }
   @media (max-height:700px) and (orientation:portrait){
-    body.combat-focus .utility:not(.open) .util-btn:not(#btnInteract){ display:none; }
+    body.combat-focus .utility:not(.open) .util-btn{ display:none; }
     body.combat-focus .toolbar,body.combat-focus .cam-btns{ opacity:.28; }
   }
   @media (prefers-reduced-motion:reduce){
@@ -1881,6 +1884,10 @@
     opacity:.88;
     background:linear-gradient(180deg, rgba(54,48,68,.8), rgba(20,17,32,.84));
   }
+  /* Minimizar TODAS as informações: somem retrato/nome/XP/CP/moedas,
+     minimapa, missão, MENU/ações, câmera, montaria, grupo, alvo, buffs,
+     online/chat e avisos. Ficam sempre HP, Mana e barra de Poder
+     (e os controles de jogar: joystick, ataque, poderes e poções). */
   body.hud-minimized[data-state="fight"] .minimap-wrap,
   body.hud-minimized[data-state="fight"] .quest-tracker,
   body.hud-minimized[data-state="fight"] .utility,
@@ -1891,8 +1898,47 @@
   body.hud-minimized[data-state="fight"] #btnMount,
   body.hud-minimized[data-state="fight"] #fpsBadge,
   body.hud-minimized[data-state="fight"] .frame-sub,
-  body.hud-minimized[data-state="fight"] .buff-bar{ display:none !important; }
+  body.hud-minimized[data-state="fight"] .buff-bar,
+  body.hud-minimized[data-state="fight"] .portrait-wrap,
+  body.hud-minimized[data-state="fight"] .frame-name,
+  body.hud-minimized[data-state="fight"] .xpbar,
+  body.hud-minimized[data-state="fight"] .target-frame,
+  body.hud-minimized[data-state="fight"] .party-frames,
+  body.hud-minimized[data-state="fight"] .info-min-chip,
+  body.hud-minimized #autosaveToast,
+  body.hud-minimized .fly-alt,
+  body.hud-minimized .hint,
+  body.hud-minimized #valfendaOnlineSelo,
+  body.hud-minimized #valfendaChatBtn,
+  body.hud-minimized #valfendaAlvo,
+  body.hud-minimized #valfendaAvisos{ display:none !important; }
   body.hud-minimized .portrait-wrap::after{ content:none; }
+  body.hud-minimized[data-state="fight"] .player-frame{ width:min(240px,52vw); }
+  body.hud-minimized[data-state="fight"] .vbar.hp,
+  body.hud-minimized[data-state="fight"] .vbar.mp,
+  body.hud-minimized[data-state="fight"] .mu-vitals,
+  body.hud-minimized[data-state="fight"] .power-wrap{ display:flex !important; visibility:visible !important; opacity:1 !important; }
+  body.hud-minimized[data-state="fight"] .vbar.hp,
+  body.hud-minimized[data-state="fight"] .vbar.mp{ display:block !important; }
+  /* minimizar um painel só: mapa e missão têm botão próprio */
+  .info-min-chip{
+    position:absolute; z-index:18; pointer-events:auto; cursor:pointer;
+    min-height:34px; padding:3px 8px; font:inherit; font-weight:900; font-size:11.5px;
+    color:#ffe9a8; background:rgba(20,17,32,.88); border:1.5px solid rgba(212,175,55,.75);
+    border-radius:999px; box-shadow:0 4px 10px rgba(0,0,0,.45); touch-action:manipulation;
+  }
+  .info-min-chip.map{ right:78px; top:128px; }
+  .info-min-chip.quest{ left:254px; top:136px; }
+  body.info-min-map[data-state="fight"] .minimap-wrap{ display:none !important; }
+  body.info-min-quest[data-state="fight"] .quest-tracker{ display:none !important; }
+  @media (max-width:640px){
+    .info-min-chip.map{ right:76px; top:108px; }
+    .info-min-chip.quest{ left:calc(52vw + 12px); top:132px; }
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    .info-min-chip.map{ right:146px; top:max(8px, env(safe-area-inset-top, 0px)); }
+    .info-min-chip.quest{ left:254px; top:136px; }
+  }
   @media (max-width:640px){
     .hud-toggle{ top:108px; width:62px; min-height:48px; font-size:11px; }
   }
@@ -2056,7 +2102,9 @@
       </div>
       <div class="party-frames" id="partyFrames" aria-label="Seu grupo (party)"></div>
       <button type="button" class="menu-toggle" id="btnGameMenu" aria-expanded="false">MENU</button>
-      <button type="button" class="hud-toggle" id="btnHudToggle" aria-pressed="false" aria-label="Minimizar os ícones da tela" title="Minimizar os ícones da tela (tecla H)">− Ícones</button>
+      <button type="button" class="info-min-chip map" id="btnMinMap" aria-pressed="false" aria-label="Minimizar o minimapa" title="Minimizar o minimapa">− Mapa</button>
+      <button type="button" class="info-min-chip quest" id="btnMinQuest" aria-pressed="false" aria-label="Minimizar o painel de missão" title="Minimizar o painel de missão">− Missão</button>
+      <button type="button" class="hud-toggle" id="btnHudToggle" aria-pressed="false" aria-label="Minimizar todas as informações da tela, menos HP, Mana e Poder" title="Minimizar todas as informações, menos HP, Mana e Poder (tecla H)">− Info</button>
     </div>
     <div class="admin-bar" id="adminBar" aria-label="Poderes do Administrador">
       <button type="button" id="btnAdminTravel">CIDADES<small>viajar p/ qualquer uma</small></button>
@@ -2172,7 +2220,7 @@
         </section>
         <div class="keys">
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas: andar p/ cima, baixo, esquerda e direita · <kbd>Shift</kbd> correr · <kbd>Espaço</kbd> defender ·
-          <kbd>J</kbd> ataque · <kbd>K</kbd> forte · <kbd>L</kbd> magia · <kbd>U</kbd> poder especial · <kbd>E</kbd> falar / loja / coletar · <kbd>F</kbd> montaria · <kbd>G</kbd> voar · <kbd>PageUp</kbd>/<kbd>PageDown</kbd> subir/descer voando · <kbd>B</kbd> aventura (pet, casa, guilda) · <kbd>1</kbd>–<kbd>9</kbd> e <kbd>0</kbd> poderes 1 a 10 da classe · <kbd>Q</kbd>/<kbd>R</kbd> poções · <kbd>H</kbd> minimizar/mostrar ícones · <kbd>I</kbd> inventário · <kbd>M</kbd> mapa
+          <kbd>J</kbd> ataque · <kbd>K</kbd> forte · <kbd>L</kbd> magia · <kbd>U</kbd> poder especial · <kbd>E</kbd> falar / abrir (ou 1 toque = alvo, 2 toques = falar/abrir) · <kbd>F</kbd> montaria · <kbd>G</kbd> voar · <kbd>PageUp</kbd>/<kbd>PageDown</kbd> subir/descer voando · <kbd>B</kbd> aventura (pet, casa, guilda) · <kbd>1</kbd>–<kbd>9</kbd> e <kbd>0</kbd> poderes 1 a 10 da classe · <kbd>Q</kbd>/<kbd>R</kbd> poções · <kbd>H</kbd> minimizar/mostrar ícones · <kbd>I</kbd> inventário · <kbd>M</kbd> mapa
         </div>
       </div>
       <div class="how-panel" id="howPanel" hidden>
@@ -2184,7 +2232,7 @@
             <li><b>Cada um com sua arma e seu som:</b> arqueiro e elfo de <b>arco e flechas</b> (com aljava nas costas), guerreiro de <b>espada e escudo</b>, paladina de <b>lança e escudo</b>, mago de <b>cajado</b>, curandeira de <b>cetro</b>, assassina com <b>duas adagas</b>, anão de <b>martelo</b> — e os monstros também: orc de machado e escudo de madeira, esqueleto de foice, troll de clava. Flechas e magias voam até o alvo, cada arma faz um som realista e grave de MMORPG clássico ao atacar e ao acertar (sem toque de videogame antigo), tem <b>golpe crítico</b> de aço, escudo defendendo, monstro rosnando ao apanhar e ao morrer, poção glug-glug e fanfarra de trompas ao subir de level.</li>
             <li><b>Visual de MMORPG clássico:</b> personagem grande e elegante no centro — <b>rosto arredondado e esculpido de cada classe</b> (elfa delicada de orelhas longas, guerreiro forte de barba curta e cicatriz, mago ancião de barba branca, assassina de olhar afiado no capuz, paladina nobre, arqueira jovem de sardas, curandeira serena, anão de barba enorme e orc de presas), com testa, maçãs, mandíbula e queixo suaves, olhos vivos que piscam nas órbitas, sobrancelhas afuniladas, nariz e lábios modelados, cabelo em mechas abraçando as laterais e pele com luz e sombra realistas; corpo proporcional com músculos, armadura de placas ornamentada com filigrana dourada e esmalte, tecido com dobras, couro costurado, escudo grande de cavaleiro e armas nítidas e ornamentadas que crescem com o grau do item, asas grandes e animação suave sem desfigurar em nenhum ângulo. Cenário medieval escuro e detalhado, castelos e muralhas de pedra com estandartes e tochas, interface dourada. <b>Textura avançada em tudo</b>: pele, pelo, escamas, penas, metal, couro, tecido, pedra, madeira, grama, água e chão com luz e sombra, ajustando a qualidade sozinho para não travar no celular. <b>A cada 10 levels a armadura muda de cor e ganha mais ornamento, e a arma vira outra, mais bonita e detalhada, com fogo brilhoso e luz ao redor</b> da cor da faixa: 10 azul, 20 verde, 30 roxo, 40 fogo, 50 dourado, 60 gelo, 70 rosa, 80 arco-íris, 90 branco celestial e 100 lendário. São dezenas de armaduras (bronze, ferro, ouro, cristal, dragão, demônio, anjo...), armas de todos os tipos, asas e montarias (cavalo, lobo, tigre, unicórnio, grifo e dragão) nas lojas das cidades — tudo aparece no personagem e no inventário em grade.</li>
             <li><b>Barras organizadas:</b> no canto de cima ficam seu <b>retrato (toque para ver a ficha e a força)</b>, HP, Mana e XP empilhados com números, sem um cobrir o outro. Embaixo ficam só a <b>barra de Poder Especial</b>, poção de vida (Q), os <b>10 poderes da sua classe</b> numerados de 1 a 10 (custo de mana e recarga visíveis) e poção de mana (R).</li>
-            <li><b>NPC Buffer em cada cidade:</b> procure a <b>Buffer ✨</b> perto da loja (marcador verde sobre a cabeça) e toque em <b>Falar / Loja</b> — ou abra <b>MENU → ✨ Buffer</b>. Ela vende <b>buffs de 10 minutos</b> no estilo dos MMORPGs clássicos: <b>P.Atk, M.Atk, HP máximo, Mana máxima e regeneração, defesa, velocidade e crítico</b>, um por um ou o <b>pacote completo</b>. Os buffs ativos aparecem com <b>ícone e tempo restante</b> embaixo das suas barras de HP/Mana (Admin recebe grátis).</li>
+            <li><b>NPC Buffer em cada cidade:</b> procure a <b>Buffer ✨</b> perto da loja (marcador verde sobre a cabeça) e dê <b>2 toques nela</b> (1 toque pega o alvo, o 2º fala) — ou abra <b>MENU → ✨ Buffer</b>. Ela vende <b>buffs de 10 minutos</b> no estilo dos MMORPGs clássicos: <b>P.Atk, M.Atk, HP máximo, Mana máxima e regeneração, defesa, velocidade e crítico</b>, um por um ou o <b>pacote completo</b>. Os buffs ativos aparecem com <b>ícone e tempo restante</b> embaixo das suas barras de HP/Mana (Admin recebe grátis).</li>
             <li><b>Loja de Poções de HP e Mana:</b> em <b>MENU → 🧪 Loja de Poções</b> e também <b>logo no começo da loja de cada cidade</b>, com poções <b>pequena (+70), média (+160) e grande (+320)</b> de vida e de mana, além de pacotes com desconto. As teclas <b>Q/R</b> e os botões da barra usam sozinhos o tamanho certo para a sua necessidade.</li>
             <li><b>Inventário organizado:</b> toque em Inventário (ou tecla I) — abas <b>Tudo, Armaduras, Armas, Asas, Mochila e Montarias e Pets</b>, tudo em ordem de level com a faixa de cada item; nas abas de equipamento você vê a <b>coleção inteira do level 1 ao 100</b> e onde comprar o que falta. Toque para equipar, desequipar ou usar poções.</li>
             <li><b>Cidades organizadas e muradas:</b> cada cidade tem <b>ruas de pedra da praça até cada portão, sempre livres</b> (aldeões fora do caminho, nada bloqueando a saída), <b>muralha de pedra com torres e portões abertos, sem guardas</b>, faixa livre ao redor e só depois as áreas de caça — <b>nenhum mob entra na cidade</b> (nem invasor, nem chefão): a muralha empurra todos para fora, sem bagunça dentro. Ninguém atravessa parede, casa, loja ou castelo: só entra pelo portão (ou voando). Se você cair, <b>só renasce na cidade</b>, com itens e missões guardados.</li>
@@ -2202,7 +2250,8 @@
             <li><b>Salvar:</b> o jogo salva sozinho na sua conta a cada poucos segundos — toque em “Continuar” para voltar de onde parou.</li>
             <li><b>Criar personagem:</b> depois de escolher a classe, escolha o <b>sexo</b> (♂ masculino ou ♀ feminino), o <b>estilo e a cor do cabelo</b> (longo, curto, rabo de cavalo, coque, moicano, trança, ondulado ou careca) e, no masculino, se terá <b>barba</b> e o estilo dela (sem barba, curta, cheia, longa de mago, cavanhaque ou só bigode). A prévia gira mostrando tudo mudando na hora e as escolhas ficam salvas na sua conta.</li>
             <li><b>Qualidade:</b> em <b>MENU → ⚙ Qualidade</b> escolha Automática, Baixa, Média, Alta, Ultra ou <b>Avançado</b> (máximo realismo adaptativo), ligue botões grandes, a música épica medieval (violino, coro e tambores de guerra) e o medidor de FPS.</li>
-            <li><b>Minimizar os ícones:</b> toque no botão <b>− Ícones</b> logo abaixo do minimapa (ou aperte <b>H</b> no teclado) para recolher minimapa, missões, MENU, ações, câmera, montaria e os outros ícones — ficam só o essencial para jogar: HP/Mana, joystick, ataque, poderes e poções. Toque de novo em <b>+ Ícones</b> para mostrar tudo. Sua escolha fica salva, e também dá para mudar em <b>MENU → ⚙ Qualidade → Ícones na tela</b>.</li>
+            <li><b>Toque nos personagens:</b> <b>1 toque</b> em cima de um NPC, player ou mob pega o <b>alvo 🎯</b>; <b>2 toques</b> (toque de novo no mesmo personagem) <b>fala/abre</b> — conversa, loja, buffer, teletransporte ou chat do player; no mob, o 2º toque ataca. Não tem mais botão “Falar com...” na tela. Lojas, portais, baús e pontos de coleta também abrem com 2 toques.</li>
+            <li><b>Minimizar as informações:</b> toque em <b>− Info</b> (ou aperte <b>H</b>) para recolher <b>todas as informações</b> da tela — retrato, nome, XP, minimapa, missão, MENU, ações, câmera, montaria, grupo, alvo, buffs e online/chat. Ficam sempre visíveis só <b>HP, Mana e a barra de Poder</b> (e os controles de jogar). Toque em <b>+ Info</b> para mostrar tudo. O minimapa e o painel de missão também têm botão próprio <b>− Mapa</b> / <b>− Missão</b>. Sua escolha fica salva.</li>
             <li><b>Controles:</b> toque duas vezes no joystick para dar uma investida rápida; arraste na tela para girar a câmera atrás do herói e pinçe para zoom.</li>
           </ul>
           <button type="button" class="menu-btn" id="howCloseBtn">Entendi, vamos jogar!</button>
@@ -2246,7 +2295,7 @@
             <button type="button" class="q-toggle" data-toggle="aim" aria-pressed="true">◎ Mira automática<small>ligada</small></button>
             <button type="button" class="q-toggle" data-toggle="pickup" aria-pressed="true">✦ Coleta automática<small>ligada</small></button>
             <button type="button" class="q-toggle" data-toggle="focus" aria-pressed="true">⚔ Foco no combate<small>ligado</small></button>
-            <button type="button" class="q-toggle" data-toggle="icons" aria-pressed="true">◐ Ícones na tela<small>mostrados</small></button>
+            <button type="button" class="q-toggle" data-toggle="icons" aria-pressed="true">◐ Informações na tela<small>mostradas</small></button>
           </div>
           <div class="q-range">
             <label for="uiScaleRange">▦ Tamanho da interface</label>
@@ -2642,7 +2691,6 @@
   </div>
 
   <div class="utility" aria-label="Ações da aventura">
-    <button type="button" class="util-btn interact" id="btnInteract">Falar / Loja<small id="interactHint">aldeões e lojas</small></button>
     <button type="button" class="util-btn" id="btnInventory">Inventário<small>itens</small></button>
     <button type="button" class="util-btn" id="btnSkills">Skills<small>escolher</small></button>
     <button type="button" class="util-btn" id="btnUltimate">Poder especial<small id="ultimateHint">energia 0%</small></button>
@@ -2747,7 +2795,7 @@
     } catch (e) { /* sem dados do aparelho: começa em Alta e adapta */ }
   })();
   var QUALITY_KEY = "valfendaQualidadeV1";
-  var qualitySettings = { mode: "auto", music: true, musicVol: 80, big: false, vibrate: true, fps: false, aim: true, pickup: true, focus: true, uiScale: 100, camDist: 100, iconsHidden: false, soundFixV: 0 };
+  var qualitySettings = { mode: "auto", music: true, musicVol: 80, big: false, vibrate: true, fps: false, aim: true, pickup: true, focus: true, uiScale: 100, camDist: 100, iconsHidden: false, infoMinMap: false, infoMinQuest: false, soundFixV: 0 };
   try {
     var savedQ = JSON.parse(window.localStorage.getItem(QUALITY_KEY) || "null");
     if (savedQ) for (var qk in qualitySettings) if (qk in savedQ) qualitySettings[qk] = savedQ[qk];
@@ -2771,8 +2819,13 @@
   var aimAssistOn = qualitySettings.aim !== false;
   var autoPickupOn = qualitySettings.pickup !== false;
   var combatFocusOn = qualitySettings.focus !== false;
-  var hudMinimized = !!qualitySettings.iconsHidden; /* ícones minimizados: HUD limpo */
-  if (document.body) document.body.classList.toggle("hud-minimized", hudMinimized);
+  var hudMinimized = !!qualitySettings.iconsHidden; /* informações minimizadas: só HP/Mana/Poder */
+  var infoMinMap = !!qualitySettings.infoMinMap, infoMinQuest = !!qualitySettings.infoMinQuest;
+  if (document.body) {
+    document.body.classList.toggle("hud-minimized", hudMinimized);
+    document.body.classList.toggle("info-min-map", infoMinMap);
+    document.body.classList.toggle("info-min-quest", infoMinQuest);
+  }
   var uiScalePct = Math.max(85, Math.min(120, +qualitySettings.uiScale || 100));
   var camDistPct = Math.max(70, Math.min(140, +qualitySettings.camDist || 100));
   function applyUiScale() {
@@ -2786,7 +2839,7 @@
   var GFX_NAMES = ["Baixa", "Média", "Alta", "Ultra", "Avançado"];
   function gfxScale() { return gfxTier >= 4 ? 1.65 : gfxTier === 3 ? 1.35 : gfxTier === 2 ? 1 : gfxTier === 1 ? 0.65 : 0.4; }
   function saveQualitySettings() {
-    qualitySettings = { mode: gfxMode, music: musicOn, musicVol: musicVol, big: bigButtons, vibrate: vibrateOn, fps: showFps, aim: aimAssistOn, pickup: autoPickupOn, focus: combatFocusOn, uiScale: uiScalePct, camDist: camDistPct, iconsHidden: hudMinimized, soundFixV: 3 };
+    qualitySettings = { mode: gfxMode, music: musicOn, musicVol: musicVol, big: bigButtons, vibrate: vibrateOn, fps: showFps, aim: aimAssistOn, pickup: autoPickupOn, focus: combatFocusOn, uiScale: uiScalePct, camDist: camDistPct, iconsHidden: hudMinimized, infoMinMap: infoMinMap, infoMinQuest: infoMinQuest, soundFixV: 3 };
     try { window.localStorage.setItem(QUALITY_KEY, JSON.stringify(qualitySettings)); } catch (e) {}
   }
   function applyGfxTier(tier) {
@@ -2823,7 +2876,7 @@
       b.setAttribute("aria-pressed", b.getAttribute("data-q") === gfxMode ? "true" : "false");
     });
     var states = { sound: typeof soundOn !== "undefined" ? soundOn : true, music: musicOn, big: bigButtons, vibrate: vibrateOn, fps: showFps, aim: aimAssistOn, pickup: autoPickupOn, focus: combatFocusOn, icons: !hudMinimized };
-    var labels = { sound: ["ligado", "desligado"], music: ["ligada", "desligada"], big: ["ligado", "desligado"], vibrate: ["ligado", "desligado"], fps: ["ligado", "desligado"], aim: ["ligada", "desligada"], pickup: ["ligada", "desligada"], focus: ["ligado", "desligado"], icons: ["mostrados", "minimizados"] };
+    var labels = { sound: ["ligado", "desligado"], music: ["ligada", "desligada"], big: ["ligado", "desligado"], vibrate: ["ligado", "desligado"], fps: ["ligado", "desligado"], aim: ["ligada", "desligada"], pickup: ["ligada", "desligada"], focus: ["ligado", "desligado"], icons: ["mostradas", "minimizadas"] };
     document.querySelectorAll("[data-toggle]").forEach(function (b) {
       var k = b.getAttribute("data-toggle"), on = !!states[k];
       b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -4593,27 +4646,27 @@
     { name: "Arma Lendária", mult: 1.65, price: 500, tier: 3, desc: "+65% de dano em todos os golpes" }
   ];
   var QUEST_DEFS = [
-    { id: "goblins", npc: "Elara", title: "Goblins na floresta", desc: "Derrote 3 goblins na Floresta Élfica.", kind: "kill", target: "goblin", count: 3, reward: 100 },
-    { id: "cidades", npc: "Prefeito Tomás", title: "Conheça o mundo", desc: "Visite as 6 cidades: Aurora, Oásis, Vila da Neve, Porto Azul, Cidade nas Nuvens e Capital do Reino.", kind: "cities", count: 6, reward: 600 },
-    { id: "escorpioes", npc: "Samira", title: "Perigo no deserto", desc: "Derrote 2 escorpiões do deserto.", kind: "kill", target: "scorpion", count: 2, reward: 150 },
-    { id: "bruxa", npc: "Samira", title: "A Bruxa da caverna", desc: "Derrote a Bruxa Morgana na Caverna Profunda.", kind: "kill", target: "witch", count: 1, reward: 280 },
-    { id: "lobos", npc: "Bjorn", title: "Lobos na neve", desc: "Derrote 2 lobos da neve.", kind: "kill", target: "wolf", count: 2, reward: 190 },
-    { id: "rei", npc: "Bjorn", title: "O Rei Esqueleto", desc: "Derrote o Rei Esqueleto no Castelo Sombrio.", kind: "kill", target: "skeletonKing", count: 1, reward: 420 },
-    { id: "ghor", npc: "Guarda Lina", title: "Libertar o vale", desc: "Derrote Ghor, o Chefe Orc, no acampamento.", kind: "kill", target: "boss", count: 1, reward: 500 },
-    { id: "dragao", npc: "Guarda Lina", title: "O Dragão Pyroth", desc: "Derrote o Dragão Pyroth no covil dele.", kind: "kill", target: "dragon", count: 1, reward: 750 },
-    { id: "porto", npc: "Capitã Marina", title: "Esqueletos no cais", desc: "Derrote 3 esqueletos que rondam o Porto Azul e a Costa.", kind: "kill", target: "skeleton", count: 3, reward: 380 },
-    { id: "nuvens", npc: "Sábio Éolo", title: "Cavaleiros do céu", desc: "Derrote 2 Cavaleiros Sombrios nas terras do leste.", kind: "kill", target: "knight", count: 2, reward: 560 },
-    { id: "capital", npc: "Rainha Seraphina", title: "Ameaça ao reino", desc: "Derrote o Senhor da Guerra Orc nas Terras do Amanhecer.", kind: "kill", target: "warlord", count: 1, reward: 950 },
-    { id: "caca-orcs", npc: "Caçadora Íris", title: "Caçada aos orcs", desc: "Derrote 5 orcs nas áreas de caça.", kind: "kill", target: "orc", count: 5, reward: 260 },
-    { id: "caca-escorpioes", npc: "Nômade Farid", title: "Veneno do deserto", desc: "Derrote 4 escorpiões do deserto ou da costa.", kind: "kill", target: "scorpion", count: 4, reward: 340 },
-    { id: "caca-lobos", npc: "Caçadora Sigrid", title: "Matilha da neve", desc: "Derrote 4 lobos da neve.", kind: "kill", target: "wolf", count: 4, reward: 420 },
-    { id: "caca-esqueletos", npc: "Vigia Caio", title: "Cais assombrado", desc: "Derrote 5 esqueletos.", kind: "kill", target: "skeleton", count: 5, reward: 520 },
-    { id: "caca-cavaleiros", npc: "Astrônoma Vega", title: "Sombras no céu", desc: "Derrote 4 Cavaleiros Sombrios.", kind: "kill", target: "knight", count: 4, reward: 780 },
-    { id: "caca-trolls", npc: "Guarda Helena", title: "Trolls nas estradas", desc: "Derrote 3 trolls.", kind: "kill", target: "troll", count: 3, reward: 900 },
-    { id: "coleta-ervas", npc: "Elara", title: "Colheita de ervas", desc: "Colete 5 ervas nos pontos de colheita (o guia mostra o ponto mais perto).", kind: "gather", target: "herb", count: 5, reward: 220 },
-    { id: "coleta-geral", npc: "Capitã Marina", title: "Trabalho de colheita", desc: "Pesque, minere ou colete ervas 8 vezes nos pontos de colheita do mapa.", kind: "gatherAny", count: 8, reward: 340 },
-    { id: "drops-cacada", npc: "Samira", title: "Caçada aos drops", desc: "Colete 5 drops caídos dos mobs nas áreas de caça (o guia leva à área de drop do seu level).", kind: "drop", count: 5, reward: 380 },
-    { id: "pvp-coliseu", npc: "Guarda Lina", title: "Glória na Cidade PvP", desc: "Vença 3 duelos de player na Cidade PvP (Coliseu de Valfenda, nas Cachoeiras) e suba no ranking.", kind: "pvp", count: 3, reward: 700 }
+    { id: "goblins", npc: "Elara", title: "Goblins na floresta", desc: "Derrote 3 goblins na Floresta Élfica.", kind: "kill", target: "goblin", count: 3, reward: 100, level: 1 },
+    { id: "cidades", npc: "Prefeito Tomás", title: "Conheça o mundo", desc: "Visite as 6 cidades: Aurora, Oásis, Vila da Neve, Porto Azul, Cidade nas Nuvens e Capital do Reino.", kind: "cities", count: 6, reward: 600, level: 10 },
+    { id: "escorpioes", npc: "Samira", title: "Perigo no deserto", desc: "Derrote 2 escorpiões do deserto.", kind: "kill", target: "scorpion", count: 2, reward: 150, level: 10 },
+    { id: "bruxa", npc: "Samira", title: "A Bruxa da caverna", desc: "Derrote a Bruxa Morgana na Caverna Profunda.", kind: "kill", target: "witch", count: 1, reward: 280, level: 25 },
+    { id: "lobos", npc: "Bjorn", title: "Lobos na neve", desc: "Derrote 2 lobos da neve.", kind: "kill", target: "wolf", count: 2, reward: 190, level: 25 },
+    { id: "rei", npc: "Bjorn", title: "O Rei Esqueleto", desc: "Derrote o Rei Esqueleto no Castelo Sombrio.", kind: "kill", target: "skeletonKing", count: 1, reward: 420, level: 40 },
+    { id: "ghor", npc: "Guarda Lina", title: "Libertar o vale", desc: "Derrote Ghor, o Chefe Orc, no acampamento.", kind: "kill", target: "boss", count: 1, reward: 500, level: 48 },
+    { id: "dragao", npc: "Guarda Lina", title: "O Dragão Pyroth", desc: "Derrote o Dragão Pyroth no covil dele.", kind: "kill", target: "dragon", count: 1, reward: 750, level: 55 },
+    { id: "porto", npc: "Capitã Marina", title: "Esqueletos no cais", desc: "Derrote 3 esqueletos que rondam o Porto Azul e a Costa.", kind: "kill", target: "skeleton", count: 3, reward: 380, level: 14 },
+    { id: "nuvens", npc: "Sábio Éolo", title: "Cavaleiros do céu", desc: "Derrote 2 Cavaleiros Sombrios nas terras do leste.", kind: "kill", target: "knight", count: 2, reward: 560, level: 40 },
+    { id: "capital", npc: "Rainha Seraphina", title: "Ameaça ao reino", desc: "Derrote o Senhor da Guerra Orc nas Terras do Amanhecer.", kind: "kill", target: "warlord", count: 1, reward: 950, level: 80 },
+    { id: "caca-orcs", npc: "Caçadora Íris", title: "Caçada aos orcs", desc: "Derrote 5 orcs nas áreas de caça.", kind: "kill", target: "orc", count: 5, reward: 260, level: 8 },
+    { id: "caca-escorpioes", npc: "Nômade Farid", title: "Veneno do deserto", desc: "Derrote 4 escorpiões do deserto ou da costa.", kind: "kill", target: "scorpion", count: 4, reward: 340, level: 14 },
+    { id: "caca-lobos", npc: "Caçadora Sigrid", title: "Matilha da neve", desc: "Derrote 4 lobos da neve.", kind: "kill", target: "wolf", count: 4, reward: 420, level: 26 },
+    { id: "caca-esqueletos", npc: "Vigia Caio", title: "Cais assombrado", desc: "Derrote 5 esqueletos.", kind: "kill", target: "skeleton", count: 5, reward: 520, level: 14 },
+    { id: "caca-cavaleiros", npc: "Astrônoma Vega", title: "Sombras no céu", desc: "Derrote 4 Cavaleiros Sombrios.", kind: "kill", target: "knight", count: 4, reward: 780, level: 40 },
+    { id: "caca-trolls", npc: "Guarda Helena", title: "Trolls nas estradas", desc: "Derrote 3 trolls.", kind: "kill", target: "troll", count: 3, reward: 900, level: 30 },
+    { id: "coleta-ervas", npc: "Elara", title: "Colheita de ervas", desc: "Colete 5 ervas nos pontos de colheita (o guia mostra o ponto mais perto).", kind: "gather", target: "herb", count: 5, reward: 220, level: 1 },
+    { id: "coleta-geral", npc: "Capitã Marina", title: "Trabalho de colheita", desc: "Pesque, minere ou colete ervas 8 vezes nos pontos de colheita do mapa.", kind: "gatherAny", count: 8, reward: 340, level: 8 },
+    { id: "drops-cacada", npc: "Samira", title: "Caçada aos drops", desc: "Colete 5 drops caídos dos mobs nas áreas de caça (o guia leva à área de drop do seu level).", kind: "drop", count: 5, reward: 380, level: 8 },
+    { id: "pvp-coliseu", npc: "Guarda Lina", title: "Glória na Cidade PvP", desc: "Vença 3 duelos de player na Cidade PvP (Coliseu de Valfenda, nas Cachoeiras) e suba no ranking.", kind: "pvp", count: 3, reward: 700, level: 15 }
   ];
   var ATTACKS = {
     light:   { dur: 0.34, activeStart: 0.10, activeEnd: 0.22 },
@@ -4661,6 +4714,8 @@
   var dayT = 0.32, wasNight = false; // ciclo dia/noite: 0–1 (0.25 = meio-dia, 0.75 = meia-noite)
   var currentShop = null, currentDialogNpc = null, saveReturnState = "menu";
   var interactTarget = null;
+  var selectedTapTarget = null; /* 1 toque = alvo 🎯; 2º toque no mesmo = falar/abrir */
+  var tapWalk = null; /* 2 toques longe: anda sozinho até o personagem/objeto e abre */
   var playerName = "";
   var xp = 0, visitedZones = { 0: true };
   var skillCooldowns = {}, furyUntil = 0, shieldUntil = 0, selectedSkillSlot = 0;
@@ -5329,6 +5384,7 @@
         try { drawCharacter(a, 0, 0); } catch (e) {}
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
+      if (hudMinimized) { ctx.restore(); return; }
       var label = (isTarget ? "🎯 " : (j.role === "admin" ? "👑 " : "🌐 ")) + (j.name || j.login) + " · Nv " + (j.level || 1);
       ctx.font = "900 15px Rajdhani, sans-serif"; ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(8,14,16,0.88)"; ctx.lineJoin = "round";
@@ -5914,7 +5970,7 @@
         return;
       }
       m._atkCd -= dt; m._healCd -= dt;
-      var foe = nearestEnemy(m.x, m.y, 580);
+      var foe = nearestProvokedEnemy(m.x, m.y, 580);
       if (foe && dist2(player.x, player.y, foe.x, foe.y) > 780) foe = null;
       var ranged = ["bow", "staff", "scepter"].indexOf(HEROES[m.type].weapon) >= 0;
       if (foe && !player.dead) {
@@ -6554,7 +6610,7 @@
       questIds: opts.questIds || null, respawnT: 0,
       homeX: x, homeY: y, patrolDir: Math.random() < 0.5 ? -1 : 1, aiTimer: Math.random() * 1.5,
       wanderTx: x, wanderTy: y,
-      aggroed: false, lungeT: 0, dashT: 0, dashCd: 0, invulnT: 0, lastHurtT: -99,
+      aggroed: false, provoked: false, provokedAt: -99, lungeT: 0, dashT: 0, dashCd: 0, invulnT: 0, lastHurtT: -99,
       enraged: false, speech: opts.speech || null, castCd: 1.2
     };
   }
@@ -6694,27 +6750,9 @@
   (function bindCameraControls() {
     var pointers = {}, pinchDist = 0, lastTap = 0, tapStarts = {};
     canvas.style.touchAction = "none";
-    /* Toque curto em cima do personagem/nome de outro player = selecionar
-       target de PvP. Arrastar continua girando a câmera. */
-    function onlineTargetAt(clientX, clientY) {
-      if (!player || !window.ValfendaOnline || !ValfendaOnline.conectado()) return null;
-      var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      var sx2 = (clientX - rect.left) * W / rect.width;
-      var sy2 = (clientY - rect.top) * H / rect.height;
-      var best = null, bestScore = 1;
-      Object.keys(onlineActors).forEach(function (lg) {
-        var a = onlineActors[lg];
-        if (!a || dist2(player.x, player.y, a.x, a.y) > 1700) return;
-        var pp = projPoint(a.x, a.y);
-        if (!pp) return;
-        /* corpo + nome/HP acima da cabeça */
-        var dx = (sx2 - pp.x) / 62, dy = (sy2 - (pp.y - 34)) / 86;
-        var score = dx * dx + dy * dy;
-        if (score < bestScore) { bestScore = score; best = lg; }
-      });
-      return best;
-    }
+    /* Toque curto em cima do personagem: 1º toque pega o alvo 🎯
+       (NPC, player online ou mob), 2º toque no mesmo fala/abre.
+       Arrastar continua girando a câmera; pinçar continua zoom. */
     canvas.addEventListener("pointerdown", function (e) {
       if (state !== "fight") return;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -6732,6 +6770,7 @@
         if (pinchDist > 0 && d > 0) camZoomTarget = clamp(camZoomTarget * d / pinchDist, 0.45, 1.75);
         pinchDist = d;
         camDragT = time;
+        Object.keys(tapStarts).forEach(function (id) { tapStarts[id].moved = true; });
       } else if (ids.length === 1) {
         var ts0 = tapStarts[e.pointerId];
         if (ts0 && Math.hypot(e.clientX - ts0.x, e.clientY - ts0.y) > 14) ts0.moved = true;
@@ -6743,26 +6782,20 @@
     });
     function endPointer(e) {
       var ts = tapStarts[e.pointerId];
+      var multi = Object.keys(pointers).length > 1;
       delete pointers[e.pointerId]; delete tapStarts[e.pointerId]; pinchDist = 0;
-      if (!ts || ts.moved || state !== "fight" || performance.now() - ts.t > 450) return;
-      var alvoToc = onlineTargetAt(e.clientX, e.clientY);
-      if (alvoToc) {
+      if (!ts || ts.moved || multi || state !== "fight" || performance.now() - ts.t > 450) return;
+      var tocado = characterTapAt(e.clientX, e.clientY);
+      if (tocado) {
         lastTap = 0;
-        if (onlineTargetLogin === alvoToc) {
-          onlineTargetLogin = null;
-          if (window.ValfendaOnline) ValfendaOnline.limparAlvo();
-          floater(player.x, player.y - 86, "Alvo limpo", "#bae6fd", true);
-        } else if (window.ValfendaOnline && ValfendaOnline.selecionarAlvo(alvoToc)) {
-          onlineTargetLogin = alvoToc;
-          var aj = onlinePlayers[alvoToc];
-          if (aj && (inCityRect(player.x, player.y, 0) || inCityRect(aj.x, aj.y, 0)))
-            floater(player.x, player.y - 112, "Cidade segura: PvP só fora da cidade", "#bae6fd", true);
-        }
+        handleCharacterTap(tocado);
         return;
       }
+      /* toque no vazio limpa o alvo; toque duplo no vazio = câmera atrás */
+      clearTapSelection(true);
       var nowTap = performance.now();
       if (nowTap - lastTap < 320) {
-        camYaw = player.viewAngle || camYaw; camDragT = time; // toque duplo: atrás
+        camYaw = player.viewAngle || camYaw; camDragT = time;
         floater(player.x, player.y - 80, "Câmera atrás do personagem", "#bae6fd");
       }
       lastTap = nowTap;
@@ -7197,7 +7230,7 @@
       var vendorPt = cityPoint(city, "stallVendor");
       var vendor = makeEntity(ci % 2 ? "mage" : "archer", vendorPt.x, { isNPC: true,
         name: STALL_VENDORS[ci], y: vendorPt.y,
-        speech: ["Barraquinha de itens raros! Toque em Falar / Loja!",
+        speech: ["Barraquinha de itens raros! Dê 2 toques em mim!",
                  "Preço de amigo, só hoje!", "Item raro com desconto, herói!"] });
       vendor.isStallVendor = true; vendor.scale = 1.1; anchorNpc(vendor);
       setFacing(vendor, 0, 1); vendor.viewAngle = vendor.targetAngle;
@@ -7209,7 +7242,7 @@
         name: tpDef.name + " · Teletransporte", y: keeperPt.y,
         speech: ["Teletransporte aqui, herói!",
                  "Cidades e áreas de caça num instante!",
-                 "Toque em Falar / Loja para viajar!"] });
+                 "Dê 2 toques em mim para viajar!"] });
       keeper.isTeleportNpc = true; keeper.cityId = city.id; keeper.scale = 1.14; anchorNpc(keeper);
       setFacing(keeper, 0, 1); keeper.viewAngle = keeper.targetAngle;
       npcs.push(keeper);
@@ -7221,7 +7254,7 @@
         name: bufDef.name + " · Buffer", y: bufferPt.y,
         speech: ["Buffs aqui, herói! P.Atk, M.Atk, HP e Mana!",
                  "Defesa, velocidade e crítico por 10 minutos!",
-                 "Toque em Falar / Loja para ficar mais forte!"] });
+                 "Dê 2 toques em mim para ficar mais forte!"] });
       buffer.isBufferNpc = true; buffer.cityId = city.id; buffer.scale = 1.14; anchorNpc(buffer);
       setFacing(buffer, 0, 1); buffer.viewAngle = buffer.targetAngle;
       npcs.push(buffer);
@@ -7252,7 +7285,7 @@
         name: vila.keeper + " · Teletransporte", y: vila.y + 60,
         speech: ["Portal da " + vila.name + " aberto, herói!",
                  "Cidades e áreas de caça num instante!",
-                 "Toque em Falar / Loja para viajar!"] });
+                 "Dê 2 toques em mim para viajar!"] });
       vk.isTeleportNpc = true; vk.cityId = vila.nearCity; anchorNpc(vk);
       vk.placeName = vila.name; vk.scale = 1.14;
       setFacing(vk, 0, 1); vk.viewAngle = vk.targetAngle;
@@ -7366,7 +7399,7 @@
     e.dmgMult = opts.dmgMult || 1;
     scaleMobToLevel(e, opts.level || (player ? player.level : 1), true);
     e.ignoreSafeZone = true;
-    e.aggroed = true;
+    e.aggroed = false; e.provoked = false; /* pacífico até ser atacado (exceções marcam a flag depois) */
     e.homeX = x; e.homeY = y;
     enemies.push(e);
     return e;
@@ -7432,7 +7465,7 @@
       }
       if (ev.t <= 0 && !ev.chest) {
         ev.chest = { x: player.x + 90, y: player.y + 60, opened: false };
-        announce("TESOURO DOS METEOROS!", "Um baú brilhante caiu perto de você! Toque em Falar / Loja para abrir!", 3);
+        announce("TESOURO DOS METEOROS!", "Um baú brilhante caiu perto de você! Dê 2 toques nele para abrir!", 3);
         sfx.level();
       }
       if (ev.chest && ev.chest.opened) EXP.event = null;
@@ -7533,7 +7566,7 @@
       var tx = player.x - pvx * (86 + Math.floor(gi / 2) * 44) + side * pvy;
       var ty = player.y - pvy * (86 + Math.floor(gi / 2) * 44) - side * pvx + 24;
       if (dist2(f.x, f.y, tx, ty) > 800) placeEntitySafe(f, tx, ty);
-      var foeG = nearestEnemy(f.x, f.y, 430);
+      var foeG = nearestProvokedEnemy(f.x, f.y, 430);
       if (foeG && !player.dead) allyFight(f, foeG, dt);
       else followEntity(f, tx, ty, dt, 430);
       integrate(f, dt);
@@ -7541,7 +7574,7 @@
     }
     var foe = null, bd = 760;
     enemies.forEach(function (e) {
-      if (e.dead || e.isAlly) return;
+      if (e.dead || e.isAlly || !mobProvoked(e)) return;
       var d = dist2(f.x, f.y, e.x, e.y);
       if (d < bd) { bd = d; foe = e; }
     });
@@ -7613,22 +7646,22 @@
   /* ---------------- história principal ---------------- */
   var STORY_CHAPTERS = [
     { title: "Capítulo 1 — O Chamado de Aurora", goal: "Derrote 3 goblins na Floresta Élfica",
-      done: function () { return (killsByType.goblin || 0) >= 3; }, reward: 150 },
+      done: function () { return (killsByType.goblin || 0) >= 3; }, reward: 150, level: 1 },
     { title: "Capítulo 2 — As Seis Cidades", goal: "Visite 3 cidades do mundo",
-      done: function () { return Object.keys(visitedCities).length >= 3; }, reward: 300 },
+      done: function () { return Object.keys(visitedCities).length >= 3; }, reward: 300, level: 5 },
     { title: "Capítulo 3 — O Chefe Orc", goal: "Derrote Ghor, o Chefe Orc, no acampamento",
-      done: function () { return enemies.some(function (e) { return e.type === "boss" && e.dead; }); }, reward: 600 },
+      done: function () { return enemies.some(function (e) { return e.type === "boss" && e.dead; }); }, reward: 600, level: 45 },
     { title: "Capítulo 4 — Asas do Céu", goal: "Dome um dragão, visite uma ilha voadora ou derrote a Rainha do Gelo",
       done: function () { return EXP.dragonTamed || EXP.island || Object.keys(EXP.islandChests).length > 0 ||
-        enemies.some(function (e) { return e.type === "frostQueen" && e.dead; }); }, reward: 1000 },
+        enemies.some(function (e) { return e.type === "frostQueen" && e.dead; }); }, reward: 1000, level: 55 },
     { title: "Capítulo 5 — Malachar, o Rei Sombrio", goal: "Enfrente Malachar na Capital do Reino (botão da história)",
-      done: function () { return EXP.storyDone; }, reward: 3000 },
+      done: function () { return EXP.storyDone; }, reward: 3000, level: 70 },
     { title: "Capítulo 6 — A Reconquista", goal: "Visite as 6 cidades e vença a guerra de guildas pelo Castelo Sombrio",
-      done: function () { return Object.keys(visitedCities).length >= 6 && EXP.war.castle; }, reward: 3500 },
+      done: function () { return Object.keys(visitedCities).length >= 6 && EXP.war.castle; }, reward: 3500, level: 75 },
     { title: "Capítulo 7 — Dragões Anciões", goal: "Derrote um dragão ancião: Ignivar (lava), Glaciar (gelo) ou o Rei das Sombras",
-      done: function () { return (killsByType.lavaDragon || 0) + (killsByType.frostDragon || 0) + (killsByType.shadowKing || 0) >= 1; }, reward: 4500 },
+      done: function () { return (killsByType.lavaDragon || 0) + (killsByType.frostDragon || 0) + (killsByType.shadowKing || 0) >= 1; }, reward: 4500, level: 85 },
     { title: "Capítulo 8 — Lenda Viva de Valfenda", goal: "Alcance o level 100 e vista o conjunto lendário",
-      done: function () { return player && player.level >= 100; }, reward: 6000 }
+      done: function () { return player && player.level >= 100; }, reward: 6000, level: 100 }
   ];
   function checkStory() {
     if (!EXP || EXP.story >= STORY_CHAPTERS.length) return;
@@ -7910,7 +7943,7 @@
         announce("CAMPEÃO DA CIDADE PvP!", "Você venceu os 5 heróis! +" + pts + " pontos e +" + reward + " moedas!", 3.4);
         for (var i = 0; i < 6; i++) launchFirework(player.x + (Math.random() - 0.5) * 420, player.y - 150 - Math.random() * 130);
       } else {
-        announce("VITÓRIA NO DUELO PvP!", "+" + pts + " pontos e +" + reward + " moedas! Toque em Falar / Loja para a próxima luta.", 3);
+        announce("VITÓRIA NO DUELO PvP!", "+" + pts + " pontos e +" + reward + " moedas! Dê 2 toques no centro para a próxima luta.", 3);
         EXP.arena.opp = null;
       }
       sfx.win();
@@ -8349,7 +8382,7 @@
     function consider(kind, x, y, label, extra, range) {
       var d = dist2(player.x, player.y, x, y);
       if (d < (range || bd) && (!best || d < best._d)) {
-        best = { kind: kind, label: label, _d: d };
+        best = { kind: kind, label: label, _d: d, x: x, y: y };
         if (extra) for (var k in extra) best[k] = extra[k];
       }
     }
@@ -8517,7 +8550,7 @@
       "</div></div>";
     /* história */
     html += '<div class="adv-section" id="adv-historia"><h3>História principal</h3><p>' +
-      (ch ? "<b>" + ch.title + "</b><br>Objetivo: " + ch.goal + " · recompensa " + ch.reward + " moedas"
+      (ch ? "<b>" + ch.title + "</b> <small>(recomendado Nv " + (ch.level || 1) + " · você Nv " + player.level + ")</small><br>Objetivo: " + ch.goal + " · recompensa " + ch.reward + " moedas"
           : "<b>História completa!</b> Você venceu Malachar, reconquistou o castelo e é a Lenda Viva de Valfenda!") +
       '</p><div class="adv-actions">';
     if (EXP.story === 4 && !EXP.storyDone) html += '<button type="button" class="adv-btn" data-act="exp-final">Enfrentar Malachar na Capital</button>';
@@ -8721,7 +8754,7 @@
     else if (act === "exp-goto-dragon") {
       closePanelToFight();
       var d = WILD_DRAGONS[0];
-      travelToPoint(d.x, d.y + 260, "COVIL DO DRAGÃO", d.name + " voa aqui perto! Aproxime-se e toque em Falar / Loja para domar!");
+      travelToPoint(d.x, d.y + 260, "COVIL DO DRAGÃO", d.name + " voa aqui perto! Aproxime-se e dê 2 toques nele para domar!");
     }
     else if (act === "exp-goto-island") { openMap(); }
     else if (act === "exp-treasure-map") {
@@ -8967,7 +9000,7 @@
       var n = makeEntity(t.hero, t.x, { isNPC: true, name: t.name + " · Nv " + t.level, y: t.y,
         speech: ["Quer trocar itens, herói? Tenho coisa rara!",
                  "Compro peixe, minério, ervas e pedras por bom preço!",
-                 "Toque em Falar / Loja para negociar comigo!"] });
+                 "Dê 2 toques em mim para negociar!"] });
       n.isMelTrader = true; n.scale = 1.12; anchorNpc(n);
       setFacing(n, 0, 1); n.viewAngle = n.targetAngle;
       npcs.push(n);
@@ -9018,29 +9051,41 @@
 
   /* ---------------- missões diárias ---------------- */
   var MEL_DAILY_POOL = [
-    { kind: "kill", title: "Caçador do dia", desc: "Derrote {n} monstros em qualquer lugar", need: 10, coins: 220, xp: 90 },
-    { kind: "boss", title: "Matador de chefões", desc: "Derrote {n} chefão(ões)", need: 1, coins: 420, xp: 160 },
-    { kind: "gather", title: "Trabalho honesto", desc: "Pesque, minere ou colete ervas {n} vezes", need: 5, coins: 180, xp: 80 },
-    { kind: "skill", title: "Poder em ação", desc: "Use skills fortes {n} vezes", need: 6, coins: 200, xp: 90 },
-    { kind: "trade", title: "Negociante", desc: "Faça {n} troca(s) com jogadores simulados", need: 1, coins: 260, xp: 100 },
-    { kind: "event", title: "Herói dos eventos", desc: "Vença {n} evento(s) com horário", need: 1, coins: 450, xp: 180 },
-    { kind: "map", title: "Explorador de terras novas", desc: "Entre em {n} mapa(s) novo(s): Ilha Pirata, Vulcão, Templo ou Floresta", need: 1, coins: 320, xp: 130 },
-    { kind: "city", title: "Viajante do reino", desc: "Descubra ou visite {n} cidade(s) diferente(s) hoje", need: 2, coins: 240, xp: 110 }
+    { kind: "kill", title: "Caçador do dia", desc: "Derrote {n} monstros em qualquer lugar", need: 10, coins: 220, xp: 90, level: 1 },
+    { kind: "boss", title: "Matador de chefões", desc: "Derrote {n} chefão(ões)", need: 1, coins: 420, xp: 160, level: 20 },
+    { kind: "gather", title: "Trabalho honesto", desc: "Pesque, minere ou colete ervas {n} vezes", need: 5, coins: 180, xp: 80, level: 1 },
+    { kind: "skill", title: "Poder em ação", desc: "Use skills fortes {n} vezes", need: 6, coins: 200, xp: 90, level: 5 },
+    { kind: "trade", title: "Negociante", desc: "Faça {n} troca(s) com jogadores simulados", need: 1, coins: 260, xp: 100, level: 10 },
+    { kind: "event", title: "Herói dos eventos", desc: "Vença {n} evento(s) com horário", need: 1, coins: 450, xp: 180, level: 15 },
+    { kind: "map", title: "Explorador de terras novas", desc: "Entre em {n} mapa(s) novo(s): Ilha Pirata, Vulcão, Templo ou Floresta", need: 1, coins: 320, xp: 130, level: 20 },
+    { kind: "city", title: "Viajante do reino", desc: "Descubra ou visite {n} cidade(s) diferente(s) hoje", need: 2, coins: 240, xp: 110, level: 5 }
   ];
   function melEnsureDaily() {
     if (!MEL) return;
     var today = melTodayKey();
-    if (MEL.daily && MEL.daily.date === today && Array.isArray(MEL.daily.list)) return;
-    var seed = melHash(today);
-    var pool = MEL_DAILY_POOL.slice();
+    var lv = player ? player.level : 1;
+    if (MEL.daily && MEL.daily.date === today && Array.isArray(MEL.daily.list)) {
+      /* lista de hoje nasceu acima do level (ex.: save antigo): se ainda
+         não começou nenhuma, troca por missões do tamanho do herói */
+      var lockedToday = MEL.daily.list.some(function (m) { return (m.level || 1) > lv; });
+      var untouched = MEL.daily.list.every(function (m) { return !m.claimed && !(m.prog > 0); });
+      if (!lockedToday || !untouched || !player) return;
+    }
+    var seed = melHash(today + "-nv" + Math.floor((lv - 1) / 10));
+    var pool = MEL_DAILY_POOL.filter(function (d) { return (d.level || 1) <= lv; });
+    if (pool.length < 3) pool = MEL_DAILY_POOL.slice().sort(function (a, b) { return (a.level || 1) - (b.level || 1); }).slice(0, 3);
+    else pool = pool.slice();
     var list = [];
     for (var i = 0; i < 3 && pool.length; i++) {
       seed = (seed * 1103515245 + 12345) >>> 0;
       var idx = seed % pool.length;
       var def = pool.splice(idx, 1)[0];
-      list.push({ kind: def.kind, title: def.title, need: def.need, prog: 0,
-        coins: def.coins, xp: def.xp, claimed: false,
-        desc: def.desc.replace("{n}", def.need) });
+      var need = def.need + (def.kind === "kill" ? Math.min(10, Math.floor(lv / 8))
+        : (def.kind === "gather" || def.kind === "skill") ? Math.min(6, Math.floor(lv / 12))
+        : def.kind === "boss" && lv >= 60 ? 1 : 0);
+      list.push({ kind: def.kind, title: def.title, need: need, prog: 0, level: def.level || 1,
+        coins: Math.round(def.coins * (1 + lv * 0.04)), xp: Math.round(def.xp * (1 + lv * 0.05)), claimed: false,
+        desc: def.desc.replace("{n}", need) });
     }
     MEL.daily = { date: today, list: list, citiesSeen: {} };
   }
@@ -9059,8 +9104,9 @@
     if (MEL.quick && MEL.quick.kind && MEL.quick.need > 0) return MEL.quick;
     var def = MEL_QUICK_CYCLE[(MEL.quickDone || 0) % MEL_QUICK_CYCLE.length];
     var round = Math.floor((MEL.quickDone || 0) / MEL_QUICK_CYCLE.length);
-    MEL.quick = { kind: def.kind, title: def.title, verb: def.verb, noun: def.noun,
-      need: def.need + round, prog: 0 };
+    var lv = player ? player.level : 1;
+    MEL.quick = { kind: def.kind, title: def.title, verb: def.verb, noun: def.noun, level: lv,
+      need: def.need + round + Math.floor(lv / 25), prog: 0 };
     return MEL.quick;
   }
   function melQuickReward() {
@@ -9420,7 +9466,7 @@
   /* ---------------- tutorial guiado com setas ---------------- */
   var MEL_TUT_STEPS = [
     { text: "Use o joystick (canto esquerdo) ou as setas do teclado para andar", target: null },
-    { text: "Siga a seta até a Elara e toque em Falar / Loja", target: [500, 560] },
+    { text: "Siga a seta até a Elara e dê 2 toques nela", target: [500, 560] },
     { text: "Agora lute! Siga a seta até a floresta e ataque um goblin (botão de ataque)", target: [1500, 375] },
     { text: "Use uma skill forte nos botões redondos dourados embaixo", target: null },
     { text: "Toque em MENU (canto de cima) e abra Melhorias: missões diárias, mapas novos e skins!", target: "menu" }
@@ -9586,7 +9632,7 @@
     function consider(kind, x, y, label, extra, range) {
       var d = dist2(player.x, player.y, x, y);
       if (d < (range || bd) && (!best || d < best._d)) {
-        best = { kind: kind, label: label, _d: d };
+        best = { kind: kind, label: label, _d: d, x: x, y: y };
         if (extra) for (var k in extra) best[k] = extra[k];
       }
     }
@@ -9854,15 +9900,15 @@
     html += '<div class="adv-section" id="adv-missao-rapida"><h3>⚡ Missão rápida</h3><p>' +
       "<b>" + escHtml(quick.title) + "</b> — " + escHtml(quick.verb) + " " + quick.need + " " + escHtml(quick.noun) +
       ". Recompensa <b>automática</b> ao terminar: <b>" + quickReward.coins + " moedas</b> e +" + quickReward.xp +
-      " XP. Já completou <b>" + (MEL.quickDone || 0) + "</b> missão(ões) rápida(s).</p>" +
+      " XP. Missão do tamanho do seu <b>Nv " + player.level + "</b>. Já completou <b>" + (MEL.quickDone || 0) + "</b> missão(ões) rápida(s).</p>" +
       melProgressBar(quick.prog, quick.need) + "</div>";
     /* missões diárias */
     html += '<div class="adv-section" id="adv-melhorias"><h3>⭐ Missões diárias</h3><p>' +
-      "Três missões novas <b>todo dia</b> (hoje: " + escHtml(MEL.daily.date) + "). Complete e resgate moedas, XP e poção!" +
+      "Três missões novas <b>todo dia</b>, de acordo com o seu <b>Nv " + player.level + "</b> (hoje: " + escHtml(MEL.daily.date) + "). Complete e resgate moedas, XP e poção!" +
       "</p>";
     MEL.daily.list.forEach(function (m, i) {
       var reward = m.coins + player.level * 6;
-      html += "<p><b>" + escHtml(m.title) + "</b> — " + escHtml(m.desc) +
+      html += "<p><b>" + escHtml(m.title) + "</b> <small>(Nv " + (m.level || 1) + "+)</small> — " + escHtml(m.desc) +
         "<br>Recompensa: <b>" + reward + " moedas</b> · +" + m.xp + " XP · +1 poção de vida</p>" +
         melProgressBar(m.prog, m.need) +
         '<div class="adv-actions"><button type="button" class="adv-btn" data-act="mel-daily" data-arg="' + i + '"' +
@@ -10078,7 +10124,7 @@
     bossRef = null;
     npcs = [
       makeEntity("elf", 380, { isNPC: true, name: "Elara", y: 470, questIds: ["goblins", "coleta-ervas"],
-        speech: ["Herói, preciso de ajuda!", "Goblins na floresta…", "Toque em Falar / Loja!"] }),
+        speech: ["Herói, preciso de ajuda!", "Goblins na floresta…", "Dê 2 toques em mim!"] }),
       makeEntity("dwarf", 385, { isNPC: true, name: "Prefeito Tomás", y: 375, questIds: ["cidades"],
         speech: ["Bem-vindo a Aurora!", "Compre armadura na loja!", "Explore o mapa todo!"] }),
       makeEntity("paladin", 310, { isNPC: true, name: "Guarda Lina", y: 550, questIds: ["ghor", "dragao", "pvp-coliseu"],
@@ -10250,7 +10296,7 @@
     mounted = false; flying = false; flyAlt = 0;
     if (dungeon) { enemies = enemies.filter(function (e) { return !e.isDungeon; }); dungeon = null; }
     coins = Math.max(0, coins - 20);
-    enemies.forEach(function (e) { e.aggroed = false; });
+    enemies.forEach(function (e) { e.aggroed = false; e.provoked = false; e.attack = null; });
     bringCompanions();
     endOverlay.hidden = true;
     state = "fight";
@@ -10355,6 +10401,34 @@
     }
     return best;
   }
+  /* ===== MOBS PACÍFICOS ATÉ SEREM ATACADOS =====
+     Mob comum e chefão do mundo NÃO perseguem nem atacam por
+     proximidade: só revidam depois que o player atacar eles primeiro
+     (dano do player = provocação). Exceções claras, já anunciadas como
+     batalha: duelo PvP da arena, guerra de guildas, invasão/evento,
+     rival do PvP aberto e chefe final da história. Cidade continua
+     segura: dentro da muralha nenhum mob ataca. */
+  function mobExplicitHostile(e) {
+    return !!(e && (e.isArenaFoe || e.isWarFoe || e.isEventFoe || e.isEventBoss ||
+      e.isMelEventBoss || e.isRival || e.isFinalBoss));
+  }
+  function mobProvoked(e) { return !!(e && (e.provoked || mobExplicitHostile(e))); }
+  function provokeMob(e, attacker) {
+    if (!e || e.dead || e.isNPC || e.isAlly || !ENEMY_TYPES[e.type]) return false;
+    if (attacker && !attacker.isPlayer && !mobProvoked(e)) return false;
+    e.provoked = true; e.aggroed = true; e.provokedAt = elapsed;
+    return true;
+  }
+  function nearestProvokedEnemy(x, y, maxDist) {
+    var best = null, bd = maxDist || 1e9;
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      if (e.dead || e.isAlly || !mobProvoked(e)) continue;
+      var d = dist2(x, y, e.x, e.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
   function faceToward(f, tx, ty) { setFacing(f, tx - f.x, ty - f.y); }
 
   /* ===== alvo e foco de combate (MMORPG mobile) =====
@@ -10379,6 +10453,15 @@
   function chooseCombatTarget(maxDist, lockIt) {
     if (!player || player.dead) return null;
     maxDist = maxDist || 760;
+    /* mob tocado (1 toque = alvo) é quem os ataques procuram primeiro */
+    if (selectedTapTarget && selectedTapTarget.kind === "mob" &&
+        validCombatTarget(selectedTapTarget.ref, maxDist * 1.25)) {
+      if (lockIt) {
+        combatTarget = selectedTapTarget.ref;
+        combatUntil = Math.max(combatUntil, elapsed + 4.5);
+      }
+      return selectedTapTarget.ref;
+    }
     var best = null, bestScore = 1e18;
     for (var i = 0; i < enemies.length; i++) {
       var e = enemies[i];
@@ -10408,7 +10491,8 @@
     if (!frame) return;
     var e = validCombatTarget(combatTarget, 980) ? combatTarget : null;
     var show = !!(e && state === "fight" && player && !player.dead &&
-      (inCombatNow || e.aggroed || elapsed < combatUntil));
+      (inCombatNow || e.aggroed || elapsed < combatUntil ||
+       (selectedTapTarget && selectedTapTarget.ref === e)));
     frame.classList.toggle("show", show);
     if (!show) return;
     var def = ENEMY_TYPES[e.type], d = dist2(player.x, player.y, e.x, e.y);
@@ -10424,7 +10508,8 @@
     document.getElementById("targetDanger").textContent =
       wind > 0 ? "desvie ou defenda!" : (e.level || 1) >= player.level + 8 ? "muito acima do seu level!" :
       e.hp <= e.maxHp * 0.25 ? "quase caindo" :
-      def.ranged ? "ataca de longe" : e.aggroed ? "vindo para você" : "";
+      e.aggroed ? "vindo para você" : mobProvoked(e) ? "provocado" :
+      "pacífico — só ataca se você atacar primeiro";
   }
   function updateCombatFocus() {
     if (!player || state !== "fight" || player.dead || endPending) {
@@ -10557,6 +10642,10 @@
     if (!target || target.dead || state !== "fight" || endPending) return;
     if (target.isNPC) return; /* NPC de cidade/serviço nunca apanha */
     if (target.isAlly && attacker && (attacker.isPlayer || attacker.isAlly)) return;
+    /* grupo/pet/guarda não começa briga: só ajuda depois que o player
+       atacar o mob primeiro (ou em batalha explícita: arena/guerra/evento) */
+    if (attacker && !attacker.isPlayer && !target.isPlayer && !target.isNPC &&
+        ENEMY_TYPES[target.type] && !mobProvoked(target)) return;
     if (!dungeon && !(EXP && EXP.arena && EXP.arena.active)) {
       var targetCity = inCityRect(target.x, target.y, 0);
       var attackerCity = attacker ? inCityRect(attacker.x, attacker.y, 0) : null;
@@ -10638,7 +10727,7 @@
       }
     }
     target.hp = Math.max(0, target.hp - dmg);
-    if (!target.isPlayer && !target.isNPC) target.aggroed = true;
+    if (!target.isPlayer && !target.isNPC) provokeMob(target, attacker);
     if (attacker && attacker.isPlayer) attacker.mana = Math.min(maxMana(), attacker.mana + (blocked ? 3 : 7));
     if (target.isPlayer) target.mana = Math.min(maxMana(), target.mana + 4);
     if (target.hp <= 0 && !target.dead) {
@@ -11534,10 +11623,53 @@
     var base = questBase[q.id];
     return Math.max(0, questRawProgress(q) - (typeof base === "number" ? base : 0));
   }
+  /* ===== MISSÕES DE ACORDO COM O LEVEL =====
+     Cada missão tem level recomendado: a lista mostra primeiro as do
+     level do herói, depois as próximas (até +10) e por último as muito
+     acima, bloqueadas com aviso. Missão já aceita/pronta de save antigo
+     continua valendo, para ninguém perder progresso. */
+  function questReqLevel(q) { return clamp(Math.round((q && q.level) || 1), 1, 100); }
+  function questLocked(q) {
+    var st = questState[q.id] || "available";
+    if (st === "active" || st === "ready" || st === "claimed") return false;
+    return (player ? player.level : 1) < questReqLevel(q);
+  }
+  function questLevelBand(q) {
+    var st = questState[q.id] || "available";
+    if (st === "claimed") return "feita";
+    if (st === "active" || st === "ready") return "atual";
+    var diff = questReqLevel(q) - (player ? player.level : 1);
+    return diff <= 0 ? "atual" : diff <= 10 ? "proxima" : "acima";
+  }
+  function questByLevel(a, b) {
+    var d = questReqLevel(a) - questReqLevel(b);
+    return d !== 0 ? d : (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+  }
+  function recommendedQuest() {
+    var lv = player ? player.level : 1, best = null;
+    QUEST_DEFS.forEach(function (q) {
+      var st = questState[q.id] || "available";
+      if (st !== "active" && st !== "ready") return;
+      if (!best || questReqLevel(q) < questReqLevel(best)) best = q;
+    });
+    if (best) return best;
+    QUEST_DEFS.forEach(function (q) {
+      if (questLocked(q) || questState[q.id] === "claimed") return;
+      if (!best || questReqLevel(q) > questReqLevel(best)) best = q;
+    });
+    if (best) return best;
+    QUEST_DEFS.forEach(function (q) {
+      if (questState[q.id] === "claimed") return;
+      if (!best || questReqLevel(q) < questReqLevel(best)) best = q;
+    });
+    return best;
+  }
   function acceptQuest(q) {
-    if (questState[q.id] === "claimed" || questState[q.id] === "active" || questState[q.id] === "ready") return;
+    if (questState[q.id] === "claimed" || questState[q.id] === "active" || questState[q.id] === "ready") return true;
+    if (questLocked(q)) return false;
     questBase[q.id] = q.kind === "cities" ? 0 : questRawProgress(q);
     questState[q.id] = questComplete(q) ? "ready" : "active";
+    return true;
   }
   function questComplete(q) { return questProgress(q) >= q.count; }
   function checkQuestProgress() {
@@ -11552,23 +11684,42 @@
   function questCardHtml(q) {
     var st = questState[q.id] || "available";
     var prog = Math.min(questProgress(q), q.count);
+    var req = questReqLevel(q), lv = player ? player.level : 1;
+    var locked = questLocked(q);
     var tag = st === "claimed" ? "Recompensa recebida" : st === "ready" ? "COMPLETA! Volte ao aldeão"
-      : st === "active" ? "Em andamento" : "Fale com " + q.npc;
+      : st === "active" ? "Em andamento" : locked ? "🔒 Requer Nv " + req
+      : "Nv " + req + " · Fale com " + q.npc;
     var guideLabel = st === "claimed" ? "✓ Missão concluída"
+      : locked ? "🔒 Precisa do Nv " + req + " (faltam " + (req - lv) + " level" + (req - lv > 1 ? "s" : "") + ")"
       : st === "ready" ? "🚶 Ir até " + q.npc + " buscar a recompensa (vai sozinho)"
       : st === "active" ? "🚶 Fazer a missão (vai sozinho até lá)"
       : "🚶 Aceitar e fazer a missão (vai sozinho)";
-    return '<div class="quest' + (st === "ready" || st === "claimed" ? " done" : "") + '">' +
+    return '<div class="quest' + (st === "ready" || st === "claimed" ? " done" : "") + (locked ? " locked" : "") + '">' +
       '<span class="tag">' + tag + "</span><b>" + q.title + "</b>" +
-      "<p>" + q.desc + " Recompensa: <b>" + q.reward + " moedas</b> · Progresso: " + prog + "/" + q.count + "</p>" +
+      "<p>⭐ Missão para <b>Nv " + req + "</b>" + (locked ? " — muito acima do seu Nv " + lv + " por enquanto" : " · seu Nv " + lv) +
+      "<br>" + q.desc + " Recompensa: <b>" + q.reward + " moedas</b> · Progresso: " + prog + "/" + q.count + "</p>" +
       '<div class="prog"><i style="width:' + Math.round(prog / q.count * 100) + '%"></i></div>' +
       '<button type="button" class="guide-quest-btn" data-guide="' + q.id + '"' +
-      (st === "claimed" ? " disabled" : "") + ">" + guideLabel + "</button></div>";
+      (st === "claimed" || locked ? " disabled" : "") + ">" + guideLabel + "</button></div>";
   }
   function openQuests() {
     if (state !== "fight" && state !== "paused" && state !== "char") return;
     ensureAudio(); sfx.ui();
-    document.getElementById("questList").innerHTML = QUEST_DEFS.map(questCardHtml).join("");
+    var lv = player ? player.level : 1;
+    var bands = [
+      ["atual", "✅ Para o seu level (Nv " + lv + ")"],
+      ["proxima", "🔜 Próximas missões (até Nv " + Math.min(100, lv + 10) + ")"],
+      ["acima", "🔒 Muito acima do seu level"],
+      ["feita", "🏆 Concluídas"]
+    ];
+    var html = '<p class="quest-level-note">Missões ordenadas pelo seu level: faça primeiro as do seu Nv ' + lv +
+      '. As bloqueadas liberam quando você subir de level. Os mobs são pacíficos: só atacam depois que você atacar eles primeiro.</p>';
+    bands.forEach(function (band) {
+      var list = QUEST_DEFS.filter(function (q) { return questLevelBand(q) === band[0]; }).sort(questByLevel);
+      if (!list.length) return;
+      html += '<h3 class="quest-level-head">' + band[1] + "</h3>" + list.map(questCardHtml).join("");
+    });
+    document.getElementById("questList").innerHTML = html;
     hidePanels();
     document.getElementById("questOverlay").hidden = false;
     state = "quests";
@@ -11628,19 +11779,30 @@
         label: "Área de drops Lv " + area.lv[0] + "–" + area.lv[1] + ": " + area.drops };
     }
     if (q.kind === "pvp") return { x: PVP_CITY.x, y: PVP_CITY.y + 190, kind: "pvp", ref: null, label: PVP_CITY.name + " — fale no centro p/ duelar" };
-    /* kill: mob vivo mais perto; se não houver, o lugar onde ele nasce */
+    /* kill: mob vivo da faixa do level do herói (perto conta, mas mob
+       muito acima do level perde para um do tamanho dele); se não
+       houver, o lugar onde nasce um mob da faixa certa */
     var bestMob = null, bdM = 1e18;
     enemies.forEach(function (e) {
       if (e.dead || e.isAlly || e.type !== q.target) return;
       var d = dist2(player.x, player.y, e.x, e.y);
-      if (d < bdM) { bdM = d; bestMob = e; }
+      var lvDiff = (e.level || 1) - player.level;
+      var score = d + Math.abs(lvDiff) * 90 + Math.max(0, lvDiff - 5) * 240;
+      if (score < bdM) { bdM = score; bestMob = e; }
     });
     if (bestMob) return { x: bestMob.x, y: bestMob.y, kind: "mob", ref: bestMob,
       label: (ENEMY_TYPES[q.target] ? ENEMY_TYPES[q.target].name : q.target) + " Nv " + (bestMob.level || 1) };
-    for (var si = 0; si < ENEMY_SPAWNS.length; si++)
-      if (ENEMY_SPAWNS[si][0] === q.target)
-        return { x: ENEMY_SPAWNS[si][1], y: ENEMY_SPAWNS[si][2], kind: "covil", ref: null,
-          label: "Covil: " + (ENEMY_TYPES[q.target] ? ENEMY_TYPES[q.target].name : q.target) };
+    var bestSpawn = null, bsM = 1e18;
+    for (var si = 0; si < ENEMY_SPAWNS.length; si++) {
+      if (ENEMY_SPAWNS[si][0] !== q.target) continue;
+      var spLv = mobLevelAt(q.target, ENEMY_SPAWNS[si][1], ENEMY_SPAWNS[si][2]);
+      var spScore = dist2(player.x, player.y, ENEMY_SPAWNS[si][1], ENEMY_SPAWNS[si][2]) +
+        Math.abs(spLv - player.level) * 120 + Math.max(0, spLv - player.level - 5) * 300;
+      if (spScore < bsM) { bsM = spScore; bestSpawn = ENEMY_SPAWNS[si]; }
+    }
+    if (bestSpawn)
+      return { x: bestSpawn[1], y: bestSpawn[2], kind: "covil", ref: null,
+        label: "Covil: " + (ENEMY_TYPES[q.target] ? ENEMY_TYPES[q.target].name : q.target) };
     return questNpcPoint(q);
   }
   /* ===== AUTO-CAMINHADA DA MISSÃO =====
@@ -11936,7 +12098,7 @@
     if (t.kind === "loot") { awRetarget(q, true); return; }
     if (t.kind === "pvp") {
       autoWalk = null;
-      announce("CIDADE PvP · COLISEU", "Você chegou! Toque em Falar / Loja no centro para duelar e subir no ranking.", 3);
+      announce("CIDADE PvP · COLISEU", "Você chegou! Dê 2 toques no centro para duelar e subir no ranking.", 3);
       return;
     }
     if (t.kind === "area") {
@@ -12092,7 +12254,13 @@
   }
   function startQuestGuide(q) {
     if (!q || questState[q.id] === "claimed" || !player) return;
-    acceptQuest(q);
+    if (questLocked(q)) {
+      announce("🔒 MISSÃO BLOQUEADA", q.title + " é para o Nv " + questReqLevel(q) +
+        " e você está no Nv " + player.level + ". Faça as missões do seu level primeiro!", 3);
+      sfx.ui();
+      return;
+    }
+    if (!acceptQuest(q)) return;
     guideQuestId = q.id;
     autoWalk = { travels: 0, phase: "walk" };
     closePanelToFight();
@@ -12104,12 +12272,11 @@
     refreshUtility();
   }
   function guideToActiveQuest() {
-    var q = null;
-    QUEST_DEFS.forEach(function (d) {
-      if (!q && (questState[d.id] === "ready" || questState[d.id] === "active")) q = d;
-    });
-    if (!q) QUEST_DEFS.forEach(function (d) { if (!q && questState[d.id] !== "claimed") q = d; });
-    if (q) startQuestGuide(q);
+    var q = recommendedQuest();
+    if (q && !questLocked(q)) startQuestGuide(q);
+    else if (q) floater(player.x, player.y - 80,
+      "Próxima missão no Nv " + questReqLevel(q) + ": " + q.title + " (você está no Nv " + player.level + ")",
+      "#ffd977", true);
     else floater(player.x, player.y - 80, "Todas as missões concluídas, herói!", "#a7f3d0", true);
   }
   function cancelQuestGuide() {
@@ -12277,7 +12444,7 @@
     if (!player) return;
     ensureAudio();
     travelToPoint(PVP_CITY.x, PVP_CITY.y + 230, "CIDADE PvP · COLISEU DE VALFENDA",
-      "Cidade dos duelos de player! Toque em Falar / Loja no centro para lutar contra heróis fortes e subir no ranking de quem matou mais.");
+      "Cidade dos duelos de player! Dê 2 toques no centro para lutar contra heróis fortes e subir no ranking de quem matou mais.");
   }
 
 
@@ -12856,10 +13023,10 @@
     document.getElementById("dialogName").textContent = npc.name;
     var quest = null;
     if (npc.questIds) {
-      for (var i = 0; i < npc.questIds.length; i++) {
-        var q = QUEST_DEFS.filter(function (d) { return d.id === npc.questIds[i]; })[0];
-        if (q && questState[q.id] !== "claimed") { quest = q; break; }
-      }
+      var npcQuests = npc.questIds.map(function (id) {
+        return QUEST_DEFS.filter(function (d) { return d.id === id; })[0];
+      }).filter(function (q) { return q && questState[q.id] !== "claimed"; }).sort(questByLevel);
+      quest = npcQuests.filter(function (q) { return !questLocked(q); })[0] || npcQuests[0] || null;
     }
     var actionBtn = document.getElementById("dialogActionBtn");
     var questBox = document.getElementById("dialogQuest");
@@ -12874,9 +13041,15 @@
         st === "ready" || (st === "active" && questComplete(quest))
           ? "Você conseguiu, herói! Aqui está sua recompensa."
           : st === "active" ? "Como vai a missão, herói? Estamos contando com você!"
-          : "Herói, preciso da sua ajuda! " + quest.desc;
+          : questLocked(quest)
+            ? "Herói, essa missão é para o Nv " + questReqLevel(quest) + " e você está no Nv " + player.level +
+              ". Suba de level fazendo as missões do seu tamanho e volte aqui!"
+            : "Herói, preciso da sua ajuda! " + quest.desc;
       questBox.innerHTML = questCardHtml(quest);
-      if (st === "available") {
+      if (questLocked(quest)) {
+        actionBtn.textContent = "🔒 PRECISA DO NV " + questReqLevel(quest);
+        actionBtn.onclick = closePanelToFight;
+      } else if (st === "available") {
         actionBtn.textContent = "ACEITAR E FAZER MISSÃO 🚶";
         actionBtn.onclick = function () { startQuestGuide(quest); };
       } else if (st === "ready" || questComplete(quest)) {
@@ -12908,7 +13081,19 @@
     function consider(target, d, range, bonus) {
       if (d > range) return;
       var score = d - (bonus || 0);
-      if (score < bestScore) { bestScore = score; best = target; best._d = d; }
+      if (score < bestScore) {
+        bestScore = score; best = target; best._d = d;
+        if (best.x == null) {
+          if (best.npc) { best.x = best.npc.x; best.y = best.npc.y; }
+          else if (best.city) { best.x = best.city.shopX; best.y = best.city.shopY; }
+          else if (best.chest) { best.x = best.chest.x; best.y = best.chest.y; }
+          else if (best.portal) { best.x = best.portal.x; best.y = best.portal.y; }
+          else if (best.node) { best.x = best.node.x; best.y = best.node.y; }
+          else if (best.boat) { best.x = best.boat.x; best.y = best.boat.y; }
+          else if (best.kind === "house") { best.x = 750; best.y = 650; }
+          else if (best.kind === "dungeonExit" && dungeon) { best.x = dungeon.exitX; best.y = dungeon.exitY; }
+        }
+      }
     }
     CITIES.forEach(function (c) {
       consider({ kind: "shop", city: c, label: "Loja: " + c.shopName },
@@ -12968,12 +13153,12 @@
     return best;
   }
 
-  function interact() {
+  function interact(targetOverride) {
     ensureAudio();
     if (state !== "fight") return;
-    var target = findInteract();
+    var target = targetOverride || findInteract();
     if (!target) {
-      floater(player.x, player.y - 64, "Aproxime-se de aldeões, lojas, portais de masmorra ou pontos de pesca/mineração/ervas", "#ffe9a8");
+      floater(player.x, player.y - 64, "Dê 2 toques num personagem, loja, portal ou ponto de coleta para abrir", "#ffe9a8");
       return;
     }
     if (flying && flyAlt > 0.42 && !dungeon) {
@@ -12999,6 +13184,223 @@
     else if (target.kind.indexOf("mel:") === 0) melHandleInteract(target);
     else if (target.kind.indexOf("exp:") === 0) handleExpansionInteract(target);
     else openDialog(target.npc);
+  }
+
+  /* ===== 1 TOQUE = ALVO 🎯 · 2 TOQUES = FALAR/ABRIR =====
+     Sem botão "Falar com..." na tela: tocar em cima do personagem
+     (NPC, player online, mob ou aliado) ou do objeto (loja, portal,
+     baú, coleta, barco, casa) pega o alvo; tocar de novo no mesmo
+     abre a conversa/loja/chat — andando sozinho até lá se estiver
+     longe. No mob, o 2º toque ataca (e só aí ele revida). */
+  function tapTargetKey(t) {
+    if (!t) return "";
+    if (t.kind === "online") return "online:" + t.login;
+    if (t.kind === "object") return "object:" + (t.interact.kind || "") + ":" +
+      Math.round(t.interact.x || 0) + "," + Math.round(t.interact.y || 0);
+    return t.kind + ":" + (t.ref && (t.ref.name || t.ref.type) || "") + ":" +
+      Math.round(t.ref ? t.ref.x : 0) + "," + Math.round(t.ref ? t.ref.y : 0);
+  }
+  function clearTapSelection(clearOnline) {
+    selectedTapTarget = null;
+    tapWalk = null;
+    if (clearOnline && onlineTargetLogin && window.ValfendaOnline) {
+      onlineTargetLogin = null;
+      ValfendaOnline.limparAlvo();
+    }
+  }
+  function characterTapAt(clientX, clientY) {
+    if (!player || player.dead || state !== "fight") return null;
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    var tapX = (clientX - rect.left) * W / rect.width;
+    var tapY = (clientY - rect.top) * H / rect.height;
+    var best = null, bestScore = 1;
+    function considerTap(t, wx, wy, scale, weight, maxWorldDist) {
+      if (dist2(player.x, player.y, wx, wy) > maxWorldDist) return;
+      var pp = projPoint(wx, wy);
+      if (!pp || pp.behind) return;
+      var sc = clamp(scale || 1, 0.8, 1.9);
+      var dx = (tapX - pp.x) / (60 * sc), dy = (tapY - (pp.y - 40 * sc)) / (90 * sc);
+      var score = (dx * dx + dy * dy) * weight;
+      if (score < bestScore) { bestScore = score; best = t; }
+    }
+    if (window.ValfendaOnline && ValfendaOnline.conectado()) {
+      Object.keys(onlineActors).forEach(function (lg) {
+        var a = onlineActors[lg];
+        if (a) considerTap({ kind: "online", login: lg, ref: a }, a.x, a.y, 1, 0.82, 1700);
+      });
+    }
+    npcs.forEach(function (n) {
+      if (!n.dead) considerTap({ kind: "npc", ref: n }, n.x, n.y, n.scale, 0.9, 1500);
+    });
+    enemies.forEach(function (e) {
+      if (e.dead) return;
+      if (e.isAlly) considerTap({ kind: "ally", ref: e }, e.x, e.y, e.scale, 0.92, 950);
+      else if (ENEMY_TYPES[e.type]) considerTap({ kind: "mob", ref: e }, e.x, e.y, e.scale, 1, 1350);
+    });
+    /* objetos que o botão antigo abria: loja, portal, coleta, barco, casa */
+    var obj = interactTarget && interactTarget.kind !== "npc" ? interactTarget : null;
+    if (obj && obj.x != null) considerTap({ kind: "object", interact: obj }, obj.x, obj.y, 1.05, 1.12, 420);
+    CITIES.forEach(function (c) {
+      considerTap({ kind: "object", interact: { kind: "shop", city: c, label: "Loja: " + c.shopName, x: c.shopX, y: c.shopY } },
+        c.shopX, c.shopY, 1.15, 1.15, 900);
+    });
+    if (!dungeon) {
+      DUNGEON_PORTALS.forEach(function (portal) {
+        considerTap({ kind: "object", interact: { kind: "portal", portal: portal, label: "Entrar: " + portal.name, x: portal.x, y: portal.y } },
+          portal.x, portal.y, 1.1, 1.15, 900);
+      });
+      gatherNodes.forEach(function (node) {
+        considerTap({ kind: "object", interact: { kind: "gather", node: node, label: GATHER_DEFS[node.kind].action + " aqui", x: node.x, y: node.y } },
+          node.x, node.y, 1, 1.18, 760);
+      });
+      BOATS.forEach(function (boat) {
+        considerTap({ kind: "object", interact: { kind: "boat", boat: boat, label: boat.label, x: boat.x, y: boat.y } },
+          boat.x, boat.y, 1.2, 1.15, 900);
+      });
+      considerTap({ kind: "object", interact: { kind: "house", label: houseOwned ? "Sua casa" : "Casa à venda", x: 750, y: 650 } },
+        750, 650, 1.2, 1.18, 900);
+    }
+    return best;
+  }
+  function tapTargetName(t) {
+    if (t.kind === "online") {
+      var j = onlinePlayers[t.login];
+      return (j && (j.name || j.login)) || t.login;
+    }
+    if (t.kind === "object") return t.interact.label || "este lugar";
+    return (t.ref && t.ref.name) || "alvo";
+  }
+  function selectTapTarget(t) {
+    selectedTapTarget = { kind: t.kind, ref: t.ref || null, login: t.login || null,
+      interact: t.interact || null, key: tapTargetKey(t), at: performance.now() };
+    ensureAudio(); sfx.ui();
+    if (vibrateOn && navigator.vibrate) navigator.vibrate(8);
+    if (t.kind === "online") {
+      if (window.ValfendaOnline && ValfendaOnline.selecionarAlvo(t.login)) {
+        onlineTargetLogin = t.login;
+        var aj = onlinePlayers[t.login];
+        if (aj && (inCityRect(player.x, player.y, 0) || inCityRect(aj.x, aj.y, 0)))
+          floater(player.x, player.y - 112, "Cidade segura: PvP só fora da cidade", "#bae6fd", true);
+      }
+      floater(t.ref.x, t.ref.y - 118, "🎯 " + tapTargetName(t) + " · 2 toques p/ falar", "#fda4af", true);
+    } else if (t.kind === "mob") {
+      combatTarget = t.ref;
+      combatUntil = Math.max(combatUntil, elapsed + 9);
+      var pac = mobProvoked(t.ref) ? "" : " · pacífico até você atacar";
+      floater(t.ref.x, t.ref.y - 118, "🎯 " + tapTargetName(t) + " Nv " + (t.ref.level || 1) +
+        pac + " · 2 toques p/ atacar", "#ffd977", true);
+    } else if (t.kind === "object") {
+      floater(t.interact.x, t.interact.y - 104, "🎯 " + tapTargetName(t) + " · 2 toques p/ abrir", "#ffe9a8", true);
+    } else {
+      floater(t.ref.x, t.ref.y - 118, "🎯 " + tapTargetName(t) + " · 2 toques p/ falar", "#a7f3d0", true);
+    }
+  }
+  function startTapWalk(t) {
+    var tx = t.kind === "object" ? t.interact.x : t.ref.x;
+    var ty = t.kind === "object" ? t.interact.y : t.ref.y;
+    if (flying && flyAlt > 0.42) {
+      floater(player.x, player.y - 82, "Desça primeiro (▼ Descer) e dê 2 toques já baixinho!", "#bae6fd", true);
+      return false;
+    }
+    if (flying) { flying = false; flyTargetAlt = 0; if (isFlyingMount()) mounted = false; }
+    cancelAutoWalk(false);
+    var path = (typeof awFindPath === "function") ? awFindPath(player.x, player.y, tx, ty) : null;
+    tapWalk = { target: t, path: path && path.length ? path : [{ x: tx, y: ty }], wp: 0,
+      repathCd: 0, stuckT: 0, lastX: player.x, lastY: player.y };
+    floater(player.x, player.y - 92, "🚶 Indo até " + tapTargetName(t) + "… (joystick cancela)", "#ffe9a8", true);
+    return true;
+  }
+  function openTapTarget(t) {
+    ensureAudio();
+    if (t.kind === "online") {
+      var nome = tapTargetName(t);
+      openMundo("chat");
+      setTimeout(function () {
+        var inp = document.getElementById("chatInput");
+        if (inp) {
+          if (!inp.value) inp.value = "@" + nome + " ";
+          inp.focus();
+        }
+      }, 220);
+      return;
+    }
+    if (t.kind === "ally") { openMundo("grupo"); return; }
+    if (t.kind === "mob") {
+      if (!t.ref || t.ref.dead) return;
+      combatTarget = t.ref;
+      combatUntil = Math.max(combatUntil, elapsed + 9);
+      if (dist2(player.x, player.y, t.ref.x, t.ref.y) <= 640) {
+        faceToward(player, t.ref.x, t.ref.y);
+        startAttack(player, "light");
+      } else startTapWalk(t);
+      return;
+    }
+    if (t.kind === "npc") {
+      if (!t.ref || t.ref.dead) return;
+      if (dist2(player.x, player.y, t.ref.x, t.ref.y) <= 215) {
+        faceToward(player, t.ref.x, t.ref.y);
+        openDialog(t.ref);
+      } else startTapWalk(t);
+      return;
+    }
+    if (t.kind === "object") {
+      if (dist2(player.x, player.y, t.interact.x, t.interact.y) <= 230) interact(t.interact);
+      else startTapWalk(t);
+    }
+  }
+  function handleCharacterTap(t) {
+    if (!t || !player || player.dead) return;
+    var key = tapTargetKey(t);
+    var same = selectedTapTarget && selectedTapTarget.key === key &&
+      performance.now() - selectedTapTarget.at < 7000;
+    if (same) {
+      selectedTapTarget.at = performance.now();
+      openTapTarget(t);
+    } else {
+      tapWalk = null;
+      selectTapTarget(t);
+    }
+  }
+  function tapWalkUpdate(dt) {
+    if (!tapWalk || !player || state !== "fight" || player.dead || endPending) { tapWalk = null; return null; }
+    var t = tapWalk.target;
+    var tx, ty, arriveR;
+    if (t.kind === "object") { tx = t.interact.x; ty = t.interact.y; arriveR = 150; }
+    else {
+      if (!t.ref || t.ref.dead) { tapWalk = null; return null; }
+      tx = t.ref.x; ty = t.ref.y;
+      arriveR = t.kind === "mob" ? 170 : 150;
+    }
+    var d = dist2(player.x, player.y, tx, ty);
+    if (d <= arriveR) {
+      tapWalk = null;
+      openTapTarget(t);
+      return null;
+    }
+    tapWalk.repathCd -= dt;
+    var moved = dist2(player.x, player.y, tapWalk.lastX, tapWalk.lastY);
+    tapWalk.lastX = player.x; tapWalk.lastY = player.y;
+    if (moved < 4) tapWalk.stuckT += dt; else tapWalk.stuckT = 0;
+    if (tapWalk.stuckT > 2.4) {
+      tapWalk = null;
+      floater(player.x, player.y - 84, "Caminho bloqueado — ande um pouco e dê 2 toques de novo", "#fda4af", true);
+      return null;
+    }
+    var path = tapWalk.path || [];
+    var wp = path[Math.min(tapWalk.wp, path.length - 1)] || { x: tx, y: ty };
+    if (tapWalk.wp < path.length - 1 && dist2(player.x, player.y, wp.x, wp.y) < 46) {
+      tapWalk.wp++;
+      wp = path[tapWalk.wp];
+    }
+    /* alvo se mexeu (NPC passeando/mob): recalcula de vez em quando */
+    if (tapWalk.repathCd <= 0 && dist2(tx, ty, path[path.length - 1].x, path[path.length - 1].y) > 110) {
+      tapWalk.repathCd = 0.8;
+      var np = (typeof awFindPath === "function") ? awFindPath(player.x, player.y, tx, ty) : null;
+      if (np && np.length) { tapWalk.path = np; tapWalk.wp = 0; wp = np[0]; }
+    }
+    var dx = wp.x - player.x, dy = wp.y - player.y, dd = Math.sqrt(dx * dx + dy * dy) || 1;
+    return { x: dx / dd, y: dy / dd };
   }
 
 
@@ -13195,7 +13597,7 @@
     e.scale = 2.05;
     e.maxHp = Math.round(e.maxHp * (1.6 + player.level * 0.09)); e.hp = e.maxHp; e.displayHp = e.hp;
     scaleMobToLevel(e, player.level + 5, true);
-    e.isEventBoss = true; e.aggroed = true;
+    e.isEventBoss = true; e.provoked = true; e.aggroed = true;
     enemies.push(e);
     eventBoss = e;
     announce("EVENTO: TITÃ DO EVENTO!", "Um chefe gigante apareceu perto de você! Derrote-o por 300 moedas e Pedras de Refino!", 3.2);
@@ -13244,7 +13646,7 @@
       var pvx = Math.cos(player.viewAngle || 0), pvy = Math.sin(player.viewAngle || 0);
       var followX = player.x - pvx * 62 + (flying ? 40 : 0);
       var followY = player.y - pvy * 62 + 26;
-      var foe = nearestEnemy(pet.x, pet.y, 460);
+      var foe = nearestProvokedEnemy(pet.x, pet.y, 460);
       var tx = foe && dist2(player.x, player.y, foe.x, foe.y) < 560 ? foe.x - (foe.x - pet.x) * 0.22 : followX;
       var ty = foe && dist2(player.x, player.y, foe.x, foe.y) < 560 ? foe.y - (foe.y - pet.y) * 0.22 : followY;
       var d = dist2(pet.x, pet.y, tx, ty);
@@ -13421,7 +13823,7 @@
       "</div></div>";
     /* PROFISSÕES */
     html += '<div class="adv-section" id="adv-profissoes"><h3>Profissões</h3><p>' +
-      "Pesque no lago e na fonte de Aurora, minere na caverna, na neve e no castelo, e colete ervas na floresta e nas ruínas. Aproxime-se do ponto brilhante e toque em <b>Falar / Loja</b>. Venda aqui:" +
+      "Pesque no lago e na fonte de Aurora, minere na caverna, na neve e no castelo, e colete ervas na floresta e nas ruínas. Aproxime-se do ponto brilhante e dê <b>2 toques nele</b> (1 toque pega o alvo). Venda aqui:" +
       "</p>";
     ["fish", "ore", "herb"].forEach(function (k) {
       var def = GATHER_DEFS[k], profLevel = 1 + Math.floor(gatherTotal[k] / 5);
@@ -13532,7 +13934,7 @@
       camX = clamp(player.x - W / 2, 0, Math.max(0, WORLD_W - W));
       camY = clamp(player.y - H / 2, 0, Math.max(0, WORLD_H - H));
       closePanelToFight();
-      announce(portal.name.toUpperCase(), "Toque em Falar / Loja no portal roxo para entrar na masmorra!", 2.4);
+      announce(portal.name.toUpperCase(), "Dê 2 toques no portal roxo para entrar na masmorra!", 2.4);
       sfx.zone();
     } else if (act === "dungeon-exit") { closePanelToFight(); exitDungeon(); }
     else if (act === "buy-house") {
@@ -14422,7 +14824,7 @@
     else if (e.code === "KeyM") openMap();
     else if (e.code === "KeyO") { if (state === "quality") closeQuality(); else openQuality(); }
     else if (e.code === "KeyI") { if (state === "inventory") closePanelToFight(); else openInventory(); }
-    else if (e.code === "KeyH" && state === "fight") setHudMinimized(!hudMinimized);
+    else if (e.code === "KeyH" && state === "fight") setHudMinimized(!hudMinimized, true, hudMinimized);
     else if (e.code === "KeyP" || e.code === "Escape") {
       if (state === "photo") closePhoto();
       else if (state === "quality") closeQuality();
@@ -14530,24 +14932,49 @@
     joy.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   })();
 
-  /* minimizar/mostrar os ícones: recolhe os secundários (minimapa,
-     missões, MENU, ações, pausa, câmera, montaria, admin, FPS, CP/moedas
-     e buffs) e mantém o essencial para jogar. A escolha fica salva. */
-  function setHudMinimized(on, saveIt) {
+  /* Minimizar/mostrar as informações: um toque recolhe TODAS as
+     informações da tela e deixa só HP, Mana e barra de Poder sempre
+     visíveis (controles de jogar continuam). Mapa e missão também
+     minimizam sozinhos pelos botões − Mapa / − Missão. Escolha salva. */
+  function applyInfoMinButtons() {
+    document.body.classList.toggle("info-min-map", infoMinMap);
+    document.body.classList.toggle("info-min-quest", infoMinQuest);
+    var bm = document.getElementById("btnMinMap");
+    if (bm) {
+      bm.textContent = infoMinMap ? "+ Mapa" : "− Mapa";
+      bm.setAttribute("aria-pressed", infoMinMap ? "true" : "false");
+      bm.setAttribute("aria-label", infoMinMap ? "Mostrar o minimapa" : "Minimizar o minimapa");
+    }
+    var bq = document.getElementById("btnMinQuest");
+    if (bq) {
+      bq.textContent = infoMinQuest ? "+ Missão" : "− Missão";
+      bq.setAttribute("aria-pressed", infoMinQuest ? "true" : "false");
+      bq.setAttribute("aria-label", infoMinQuest ? "Mostrar o painel de missão" : "Minimizar o painel de missão");
+    }
+  }
+  function setHudMinimized(on, saveIt, showAll) {
     hudMinimized = !!on;
     document.body.classList.toggle("hud-minimized", hudMinimized);
     var btn = document.getElementById("btnHudToggle");
     if (btn) {
-      btn.textContent = hudMinimized ? "+ Ícones" : "− Ícones";
+      btn.textContent = hudMinimized ? "+ Info" : "− Info";
       btn.setAttribute("aria-pressed", hudMinimized ? "true" : "false");
-      btn.setAttribute("aria-label", hudMinimized ? "Mostrar os ícones da tela" : "Minimizar os ícones da tela");
-      btn.title = hudMinimized ? "Mostrar os ícones da tela (tecla H)" : "Minimizar os ícones da tela (tecla H)";
+      btn.setAttribute("aria-label", hudMinimized
+        ? "Mostrar todas as informações da tela"
+        : "Minimizar todas as informações da tela, menos HP, Mana e Poder");
+      btn.title = hudMinimized ? "Mostrar todas as informações (tecla H)"
+        : "Minimizar todas as informações, menos HP, Mana e Poder (tecla H)";
     }
     if (hudMinimized) { /* fecha o MENU aberto para não voltar aberto depois */
       var util = document.querySelector(".utility");
       if (util) util.classList.remove("open");
       var menuBtn = document.getElementById("btnGameMenu");
       if (menuBtn) { menuBtn.textContent = "MENU"; menuBtn.setAttribute("aria-expanded", "false"); }
+    } else if (showAll) {
+      /* + Info mostra tudo de novo, inclusive mapa e missão
+         (na abertura do jogo, respeita mapa/missão minimizados salvos) */
+      infoMinMap = false; infoMinQuest = false;
+      applyInfoMinButtons();
     }
     if (saveIt !== false) saveQualitySettings();
     refreshQualityUI();
@@ -14555,8 +14982,25 @@
   document.getElementById("btnHudToggle").addEventListener("click", function () {
     ensureAudio(); sfx.ui();
     if (vibrateOn && navigator.vibrate) navigator.vibrate(10);
-    setHudMinimized(!hudMinimized);
+    setHudMinimized(!hudMinimized, true, hudMinimized);
+    if (player && state === "fight")
+      floater(player.x, player.y - 92, hudMinimized
+        ? "Informações minimizadas — só HP, Mana e Poder"
+        : "Informações de volta na tela", "#ffe9a8", true);
   });
+  document.getElementById("btnMinMap").addEventListener("click", function () {
+    ensureAudio(); sfx.ui();
+    infoMinMap = !infoMinMap;
+    applyInfoMinButtons();
+    saveQualitySettings();
+  });
+  document.getElementById("btnMinQuest").addEventListener("click", function () {
+    ensureAudio(); sfx.ui();
+    infoMinQuest = !infoMinQuest;
+    applyInfoMinButtons();
+    saveQualitySettings();
+  });
+  applyInfoMinButtons();
   setHudMinimized(hudMinimized, false); /* aplica a escolha salva e acerta o botão */
 
   /* botão MENU abre missões/inventário/skills/mapa/salvar sobre o jogo */
@@ -14626,7 +15070,7 @@
       else if (k === "aim") aimAssistOn = !aimAssistOn;
       else if (k === "pickup") autoPickupOn = !autoPickupOn;
       else if (k === "focus") { combatFocusOn = !combatFocusOn; if (!combatFocusOn) document.body.classList.remove("combat-focus"); }
-      else if (k === "icons") setHudMinimized(!hudMinimized, false);
+      else if (k === "icons") setHudMinimized(!hudMinimized, false, hudMinimized);
       sfx.ui();
       saveQualitySettings();
       refreshQualityUI();
@@ -14660,7 +15104,6 @@
   document.getElementById("btnQualityPause").addEventListener("click", openQuality);
   document.getElementById("qualityCloseBtn").addEventListener("click", closeQuality);
 
-  document.getElementById("btnInteract").addEventListener("click", interact);
   document.getElementById("btnPotionHp").addEventListener("click", function () { usePotion("hp"); });
   document.getElementById("btnPotionMp").addEventListener("click", function () { usePotion("mp"); });
   document.getElementById("muPotionHp").addEventListener("click", function () { usePotion("hp"); });
@@ -15261,7 +15704,7 @@
         else if (m === dr) { f.x = cr.x1 + 2; if (f.vx < 0) f.vx = 0; }
         else if (m === dt2) { f.y = cr.y0 - 2; if (f.vy > 0) f.vy = 0; }
         else { f.y = cr.y1 + 2; if (f.vy < 0) f.vy = 0; }
-        f.aggroed = false;
+        f.aggroed = false; f.provoked = false; f.attack = null;
       }
     }
     /* águas (lago, mar do porto/costa, lago das cachoeiras): empurra de
@@ -15649,6 +16092,15 @@
         if (awDir) { mx = awDir.x; my = awDir.y; mag = 1; pace = 1.24; }
       }
     }
+    if (tapWalk && state === "fight" && !f.dead && !autoWalk) {
+      if (mag > 0.22) {
+        tapWalk = null;
+        floater(f.x, f.y - 84, "Você assumiu o controle", "#ffe9a8", true);
+      } else {
+        var twDir = tapWalkUpdate(dt);
+        if (twDir) { mx = twDir.x; my = twDir.y; mag = 1; pace = 1.24; }
+      }
+    }
     f.running = pace > 1.02 && mag > 0.03;
     f.blocking = !!(input.block && !f.attack && f.hitstun <= 0 && !f.dead && state === "fight" && !endPending);
     if (f.blocking && !f.wasBlocking) sfx.shield();
@@ -15747,9 +16199,12 @@
     var dist = dist2(f.x, f.y, prey.x, prey.y);
     var speed = def.speed * 0.82 * DIFFS[diffKey].speed * (f.enraged ? 1.28 : 1) * (isNight() ? 1.14 : 1);
     var preySafe = !!inCityRect(prey.x, prey.y, 0); /* dentro da muralha: seguro de qualquer mob */
+    var canAggro = mobProvoked(f); /* pacífico até o player atacar primeiro */
+    if (!canAggro) { f.aggroed = false; f.attack = null; }
     if (flying && flyAlt > 0.55 && !def.ranged && !def.boss) f.aggroed = false;
-    if (state === "fight" && prey && !prey.dead && !endPending && !preySafe &&
-        dist < (f.isDungeon ? 430 : (f.aggroRange || def.aggro) * DIFFS[diffKey].aggro)) {
+    if (canAggro && state === "fight" && prey && !prey.dead && !endPending && !preySafe &&
+        !(flying && flyAlt > 0.55 && !def.ranged && !def.boss) &&
+        (f.provoked || dist < Math.max(900, (f.aggroRange || def.aggro) * DIFFS[diffKey].aggro))) {
       if (!f.aggroed && def.boss && !f.announced) {
         f.announced = true;
         var bossHints = {
@@ -15770,8 +16225,14 @@
       }
       f.aggroed = true;
     }
-    if (preySafe) f.aggroed = false;
-    if (f.aggroed && dist > (def.boss ? 1250 : 980)) f.aggroed = false;
+    if (preySafe) {
+      f.aggroed = false; f.attack = null;
+      if (!mobExplicitHostile(f)) f.provoked = false; /* cidade segura acalma o mob */
+    }
+    if (f.aggroed && dist > (def.boss ? 1250 : 980)) {
+      f.aggroed = false;
+      if (!mobExplicitHostile(f)) f.provoked = false; /* fugiu longe: volta a ficar pacífico */
+    }
     if (f.aggroed && state === "fight" && !endPending && prey && !prey.dead) {
       if (!f.attack && f.hitstun <= 0) {
         faceToward(f, prey.x, prey.y);
@@ -16035,13 +16496,7 @@
       update._scanT = (update._scanT || 0) - dt;
       if (update._scanT <= 0) {
         update._scanT = 0.12;
-        interactTarget = findInteract();
-        var hintTxt = interactTarget ? interactTarget.label : "aldeões e lojas";
-        if (update._hintTxt !== hintTxt) {
-          update._hintTxt = hintTxt;
-          document.getElementById("interactHint").textContent = hintTxt;
-          document.getElementById("btnInteract").classList.toggle("ready", !!interactTarget);
-        }
+        interactTarget = findInteract(); /* prompt "2 toques" perto de NPC/loja/objeto */
         bossRef = null;
         var bossBd = 1e18;
         enemies.forEach(function (e) {
@@ -16103,7 +16558,7 @@
       var rp = safeHostilePoint(e.homeX, e.homeY, { radius: 24 * e.scale });
       e.x = rp.x; e.y = rp.y; e.vx = 0; e.vy = 0;
       e.dead = false; e.deathT = 0; e.hp = e.maxHp; e.displayHp = e.hp;
-      e.aggroed = false; e.attack = null; e.hitstun = 0; e.respawnAt = 0;
+      e.aggroed = false; e.provoked = false; e.attack = null; e.hitstun = 0; e.respawnAt = 0;
       return true;
     });
     separateEntities();
@@ -27247,6 +27702,8 @@
     return (boss ? 2.45 : 2.1) + (f.isPlayer && mounted ? 1.75 : 0) + (f.isPlayer ? flyAlt * 3.4 : 0);
   }
   function drawNameplate(f) {
+    /* informações minimizadas: sem nomes/HP no mundo; só o anel do alvo */
+    if (hudMinimized && !(selectedTapTarget && selectedTapTarget.ref === f)) return;
     var pp = projPoint(f.x, f.y);
     var x = pp.x, y = pp.y;
     if (x < -160 || x > W + 160 || y < -160 || y > H + 160) return;
@@ -27254,6 +27711,21 @@
     if (G3.active) { var tp = g3Project(f.x, f.y, modelHeight3D(f) * Math.min(f.scale || 1, 1.9) + 0.62); if (tp) { x = tp.x; topY = tp.y; } }
     ctx.save();
     ctx.textAlign = "center";
+    if (selectedTapTarget && selectedTapTarget.ref === f && !f.isPlayer) {
+      ctx.strokeStyle = "#ffd977"; ctx.lineWidth = 4; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.ellipse(pp.x, pp.y + 18, 46 * Math.max(0.8, Math.min(f.scale || 1, 1.9)) + Math.sin(time * 5) * 3,
+        15 * Math.max(0.8, Math.min(f.scale || 1, 1.9)), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = "900 19px Rajdhani, sans-serif";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(8,14,16,0.85)"; ctx.lineJoin = "round";
+      if (!hudMinimized) {
+        ctx.strokeText("🎯 ALVO", x, topY - 34);
+        ctx.fillStyle = "#ffd977";
+        ctx.fillText("🎯 ALVO", x, topY - 34);
+      }
+    }
+    if (hudMinimized) { ctx.restore(); return; }
     if (f.isPlayer) {
       var bobY = Math.sin(time * 4) * 3;
       poly([[x - 9, topY - 14 + bobY], [x + 9, topY - 14 + bobY], [x, topY - 2 + bobY]], "#ffd977", "rgba(0,0,0,0.5)", 1.5);
@@ -27333,8 +27805,10 @@
         for (var qi = 0; qi < f.questIds.length; qi++) {
           var qd = QUEST_DEFS.filter(function (d) { return d.id === f.questIds[qi]; })[0];
           if (!qd || questState[qd.id] === "claimed") continue;
-          marker = (questState[qd.id] === "ready" || (questState[qd.id] === "active" && questComplete(qd))) ? "?" : "!";
-          break;
+          var qMarker = (questState[qd.id] === "ready" || (questState[qd.id] === "active" && questComplete(qd))) ? "?"
+            : questLocked(qd) ? "🔒" : "!";
+          if (!marker || (marker === "🔒" && qMarker !== "🔒")) marker = qMarker;
+          if (marker === "?") break;
         }
         if (marker) {
           var mbob = Math.sin(time * 4.4 + f.homeX) * 4;
@@ -27342,7 +27816,7 @@
           circ(x, markerY, 14, marker === "?" ? "#4ade80" : "#ffd977");
           ctx.strokeStyle = "rgba(90,60,10,0.85)"; ctx.lineWidth = 2.2;
           ctx.beginPath(); ctx.arc(x, markerY, 14, 0, Math.PI * 2); ctx.stroke();
-          ctx.font = "900 20px Rajdhani, sans-serif";
+          ctx.font = marker === "🔒" ? "900 15px Rajdhani, sans-serif" : "900 20px Rajdhani, sans-serif";
           ctx.fillStyle = "#3a2c10";
           ctx.fillText(marker, x, markerY + 7);
         }
@@ -27406,7 +27880,7 @@
         ctx.restore();
       }
     });
-    if (validCombatTarget(combatTarget, 980) && (inCombatNow || combatTarget.aggroed)) {
+    if (validCombatTarget(combatTarget, 980) && (inCombatNow || combatTarget.aggroed || elapsed < combatUntil || (selectedTapTarget && selectedTapTarget.ref === combatTarget))) {
       var t = combatTarget, tx = sx(t.x), ty = sy(t.y) + 45 * Math.min(t.scale, 1.9);
       var rr = 52 * Math.max(0.82, Math.min(t.scale, 1.9)) + Math.sin(time * 5) * 3;
       var danger = enemyWindup(t) > 0;
@@ -27432,7 +27906,7 @@
     ctx.restore();
   }
   function drawHUD() {
-    if (state === "menu" || !bossRef || bossRef.dead || !bossRef.aggroed) return;
+    if (state === "menu" || hudMinimized || !bossRef || bossRef.dead || !bossRef.aggroed) return;
     var bbw = Math.min(440, W * 0.42), bbx = W / 2 - bbw / 2, bby = Math.max(104, H * 0.17);
     ctx.save();
     ctx.textAlign = "center";
@@ -27545,8 +28019,8 @@
     drawKingCrown();
     drawOnlinePlayers();
     drawHUD();
-    if (state === "fight" && interactTarget && !player.dead && !announcement) {
-      var prompt = interactTarget.label;
+    if (state === "fight" && interactTarget && !player.dead && !announcement && !hudMinimized) {
+      var prompt = "👆 1 toque = alvo · 2 toques: " + interactTarget.label;
       ctx.save();
       ctx.font = "800 16px Rajdhani, sans-serif";
       ctx.textAlign = "center";
@@ -27839,8 +28313,8 @@
     }
     drawOnlinePlayers();
     drawHUD();
-    if (state === "fight" && interactTarget && !player.dead && !announcement) {
-      var prompt = interactTarget.label;
+    if (state === "fight" && interactTarget && !player.dead && !announcement && !hudMinimized) {
+      var prompt = "👆 1 toque = alvo · 2 toques: " + interactTarget.label;
       ctx.save();
       ctx.font = "800 16px Rajdhani, sans-serif";
       ctx.textAlign = "center";
@@ -28067,6 +28541,7 @@
     QUEST_DEFS.forEach(function (q) {
       if (!activeQuest && (questState[q.id] === "active" || questState[q.id] === "ready")) activeQuest = q;
     });
+    var nextQuest = activeQuest ? null : recommendedQuest();
     var bossesLeft = enemies.filter(function (e) { return !e.dead && ENEMY_TYPES[e.type].boss; }).length;
     if (dungeon) {
       hudEls.hudQuestTitle.textContent = dungeon.name;
@@ -28078,6 +28553,13 @@
       hudEls.hudQuestText.textContent = questState[activeQuest.id] === "ready"
         ? "Completa! Volte ao aldeão " + activeQuest.npc + " para receber " + activeQuest.reward + " moedas."
         : activeQuest.desc + " (" + Math.min(questProgress(activeQuest), activeQuest.count) + "/" + activeQuest.count + ")";
+    } else if (nextQuest && !questLocked(nextQuest)) {
+      hudEls.hudQuestTitle.textContent = "Missão do seu level: " + nextQuest.title;
+      hudEls.hudQuestText.textContent = "Nv " + questReqLevel(nextQuest) + " · " + nextQuest.desc +
+        " Toque em Missões e em Fazer missão.";
+    } else if (nextQuest) {
+      hudEls.hudQuestTitle.textContent = "Próxima missão no Nv " + questReqLevel(nextQuest);
+      hudEls.hudQuestText.textContent = nextQuest.title + " — suba de level para liberar.";
     } else {
       hudEls.hudQuestTitle.textContent = "Fase " + (zoneIdx + 1) + " · " + ZONES[zoneIdx].name;
       hudEls.hudQuestText.textContent = CUTSCENES[zoneIdx].objective.replace(/^Objetivo( final)?: /, "");
