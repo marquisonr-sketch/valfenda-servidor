@@ -3151,6 +3151,7 @@
     var old = audioCtx;
     audioCtx = null; masterGain = null; sfxBus = null; sfxEcho = null;
     musicFade = null; musicVolGain = null; noiseBuf = null;
+    windSrc = null; windGain = null; windFilter = null; windLevel = 0;
     ambientStarted = false; audioLive = false; audioNeedsRebuild = false;
     audioFrozenChecks = 0; audioResumeTries = 0; activeVoices = 0;
     if (typeof musicNextAt === "number") musicNextAt = 0;
@@ -3188,7 +3189,8 @@
   document.addEventListener("click", unlockAudio, true);
   document.addEventListener("keydown", unlockAudio, true);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && audioUnlocked && soundOn) unlockAudio();
+    if (document.hidden) { if (windGain && audioCtx) { try { windGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2); } catch (e) {} windLevel = 0; } return; }
+    if (audioUnlocked && soundOn) unlockAudio();
   });
   window.addEventListener("pageshow", function () {
     if (audioUnlocked && soundOn) unlockAudio();
@@ -3250,9 +3252,114 @@
       return pan;
     } catch (e) { return out; }
   }
-  /* sem vento em loop: era literalmente um ruído contínuo somando com
-     a música. A natureza (pássaros/ondas) continua em updateNatureSounds. */
-  function startAmbient() { ambientStarted = true; }
+  /* ===== natureza viva: vento de verdade, bem baixinho =====
+     Pedido do Marquison (áudio de referência): pássaros, vento e
+     ambiente medieval. O vento é um sopro grave filtrado que respira
+     devagar (LFO lento) e muda com bioma/clima — volume baixo para
+     nunca virar o ruído contínuo que foi tirado antes. Pássaros e o
+     resto da natureza ficam em updateNatureSounds. Sons originais
+     sintetizados, sem copiar a gravação de referência. */
+  var windSrc = null, windGain = null, windFilter = null, windLevel = 0;
+  function startAmbient() { ambientStarted = true; startWind(); }
+  function startWind() {
+    if (!audioCtx || !masterGain || windSrc) return;
+    try {
+      /* buffer próprio de 4s com emenda cruzada: loop sem clique */
+      var sr = audioCtx.sampleRate, len = sr * 4;
+      var buf = audioCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      var lp = 0, i;
+      for (i = 0; i < len; i++) { lp = lp * 0.94 + (Math.random() * 2 - 1) * 0.06; d[i] = lp * 3.2; }
+      var fade = (sr * 0.6) | 0;
+      for (i = 0; i < fade; i++) { var m = i / fade; d[i] = d[i] * m + d[len - fade + i] * (1 - m); }
+      windSrc = audioCtx.createBufferSource();
+      windSrc.buffer = buf; windSrc.loop = true; windSrc.playbackRate.value = 0.72;
+      windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = "lowpass"; windFilter.frequency.value = 380; windFilter.Q.value = 0.4;
+      windGain = audioCtx.createGain(); windGain.gain.value = 0;
+      windSrc.connect(windFilter); windFilter.connect(windGain); windGain.connect(masterGain);
+      /* respiração do vento: filtro abre/fecha bem devagar */
+      var lfo = audioCtx.createOscillator(), lfoG = audioCtx.createGain();
+      lfo.frequency.value = 0.06; lfoG.gain.value = 110;
+      lfo.connect(lfoG); lfoG.connect(windFilter.frequency); lfo.start();
+      windSrc.start();
+    } catch (e) { windSrc = null; windGain = null; windFilter = null; }
+  }
+  function setWindLevel(level, freq) {
+    if (!audioCtx) return;
+    if (!windSrc) startWind();
+    if (!windGain || !windFilter) return;
+    level = Math.max(0, Math.min(0.075, level));
+    if (Math.abs(level - windLevel) < 0.002 && level > 0) return;
+    windLevel = level;
+    var t = audioCtx.currentTime;
+    try {
+      windGain.gain.cancelScheduledValues(t);
+      windGain.gain.setTargetAtTime(level, t, 1.4);
+      windFilter.frequency.setTargetAtTime(freq || 380, t, 1.6);
+    } catch (e) { windGain.gain.value = level; }
+  }
+  /* canto de pássaro de verdade: sílaba com varredura de frequência,
+     posição no ouvido (pan) e distância (volume). 1 oscilador por
+     sílaba, reserva de vozes para a batalha nunca embolar. */
+  function birdSyllable(at, f0, f1, dur, vol, pan) {
+    if (!audioCtx || !soundOn || !voiceFree(7)) return;
+    var t = audioCtx.currentTime + at;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(f1, 400), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + Math.min(0.02, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+    var out = sfxBus || masterGain;
+    if (pan && audioCtx.createStereoPanner) {
+      try {
+        var pn = audioCtx.createStereoPanner();
+        pn.pan.value = Math.max(-0.8, Math.min(0.8, pan));
+        pn.connect(out); out = pn;
+      } catch (e) {}
+    }
+    o.connect(g); g.connect(out);
+    voiceStart(o);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  /* frase completa de um passarinho: cada espécie canta de um jeito */
+  function birdPhrase(delay, pan, volScale) {
+    if (!audioCtx || !soundOn || activeVoices > VOICE_CAP - 8) return;
+    var kind = (Math.random() * 4) | 0, t = delay || 0;
+    var vs = volScale || 1, i, base;
+    if (kind === 0) { /* canarinho: trinado rápido subindo */
+      base = 3400 + Math.random() * 900;
+      var n = 5 + ((Math.random() * 4) | 0);
+      for (i = 0; i < n; i++) {
+        birdSyllable(t, base * (1 + i * 0.03), base * (1.16 + i * 0.03), 0.055, 0.038 * vs, pan);
+        t += 0.075;
+      }
+      birdSyllable(t + 0.03, base * 1.3, base * 0.94, 0.16, 0.045 * vs, pan);
+    } else if (kind === 1) { /* sabiá: frase melódica que desce */
+      base = 2600 + Math.random() * 500;
+      var notes = [1, 1.19, 1.12, 0.94, 1.05, 0.89];
+      for (i = 0; i < notes.length; i++) {
+        birdSyllable(t, base * notes[i], base * notes[i] * 0.96, 0.13, 0.042 * vs, pan);
+        t += 0.17;
+      }
+    } else if (kind === 2) { /* bem-te-vi: três notas marcadas */
+      base = 2900 + Math.random() * 400;
+      birdSyllable(t, base, base * 1.08, 0.1, 0.045 * vs, pan);
+      birdSyllable(t + 0.14, base * 1.26, base * 1.2, 0.1, 0.048 * vs, pan);
+      birdSyllable(t + 0.3, base * 0.98, base * 0.82, 0.2, 0.045 * vs, pan);
+    } else { /* passarinho da mata: assobios curtos espaçados */
+      base = 3800 + Math.random() * 1100;
+      var m = 2 + ((Math.random() * 3) | 0);
+      for (i = 0; i < m; i++) {
+        birdSyllable(t, base, base * (Math.random() < 0.5 ? 1.22 : 0.84), 0.09, 0.036 * vs, pan);
+        t += 0.16 + Math.random() * 0.12;
+      }
+    }
+    /* outro pássaro responde do outro lado, mais longe */
+    if (Math.random() < 0.38)
+      setTimeout(function () { birdPhrase(0, -pan * 0.9, vs * 0.55); }, 650 + Math.random() * 700);
+  }
   /* Voz sintetizada leve: no máximo 2 osciladores, ataque macio sem
      clique, filtro quente. "square" vira parcial metálico, "sawtooth"
      vira sopro grave filtrado, "triangle"/"sine" ganham um harmônico. */
@@ -9434,7 +9541,13 @@
     sfx.win();
   }
 
-  /* ---------------- voz nas skills fortes ---------------- */
+  /* ---------------- voz medieval do narrador ----------------
+     Pedido do Marquison: tirar a mulher falando igual GPS e colocar
+     uma voz medieval grave em português, estilo narrador épico forte
+     (original, sem imitar ator nem personagem de outro jogo).
+     Escolhe a voz MASCULINA em português do aparelho quando existe,
+     fala devagar e bem grave; se o aparelho só tiver voz feminina,
+     abaixa o tom ao máximo para não soar GPS. */
   var MEL_VOICE_PHRASES = {
     ultimate: null, blast: "Explosão arcana!", fury: "Fúria do herói!", shield: "Escudo de luz!",
     lightning: "Raio celeste!", meteor: "Meteoro!", divine: "Luz divina!",
@@ -9442,6 +9555,47 @@
     whirlwind: "Giro devastador!", armorbreak: "Quebra armadura!", blessing: "Bênção de poder!",
     heal2: "Cura maior!", transform: "Forma poderosa!"
   };
+  var melNarratorVoice = null, melNarratorMale = false;
+  function melPickNarratorVoice() {
+    melNarratorVoice = null; melNarratorMale = false;
+    if (!window.speechSynthesis) return;
+    var maleNames = ["daniel", "ricardo", "felipe", "antonio", "antônio", "jorge",
+      "paulo", "carlos", "miguel", "rafael", "bruno", "diego", "fernando",
+      "gustavo", "lucas", "marcos", "pedro", "roberto", "tiago", "andre", "andré",
+      "joao", "joão", "jose", "josé", "francisco", "eduardo", "marcelo", "rodrigo",
+      "vinicius", "vinícius", "fabio", "fábio", "henrique", "leonardo", "mateus",
+      "gabriel", "male", "masculin", "homem"];
+    var femaleNames = ["maria", "francisca", "camila", "luciana", "fernanda",
+      "vitoria", "vitória", "ana", "julia", "júlia", "beatriz", "larissa",
+      "mariana", "patricia", "patrícia", "aline", "carla", "renata", "juliana",
+      "paula", "cristina", "sandra", "monica", "mônica", "claudia", "cláudia",
+      "female", "feminin", "mulher"];
+    var voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+    var best = null, bestScore = -999;
+    for (var i = 0; i < voices.length; i++) {
+      var v = voices[i], lang = (v.lang || "").toLowerCase().replace("_", "-");
+      if (lang.indexOf("pt") !== 0) continue; /* só português */
+      var name = (v.name || "").toLowerCase(), score = lang === "pt-br" ? 50 : 30;
+      var j;
+      for (j = 0; j < maleNames.length; j++) if (name.indexOf(maleNames[j]) >= 0) { score += 45; break; }
+      for (j = 0; j < femaleNames.length; j++) if (name.indexOf(femaleNames[j]) >= 0) { score -= 70; break; }
+      if (v.localService) score += 4;
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    if (best) {
+      melNarratorVoice = best;
+      melNarratorMale = bestScore >= 70; /* pt + nome masculino */
+    }
+  }
+  try {
+    if (window.speechSynthesis) {
+      melPickNarratorVoice();
+      if (window.speechSynthesis.addEventListener)
+        window.speechSynthesis.addEventListener("voiceschanged", melPickNarratorVoice);
+      else window.speechSynthesis.onvoiceschanged = melPickNarratorVoice;
+    }
+  } catch (e) {}
   function melVoice(text, strong) {
     if (!MEL || !MEL.voiceOn || !soundOn || !text) return;
     var nowMs = performance.now();
@@ -9450,16 +9604,15 @@
     if (player && !player.dead) floater(player.x, player.y - 104, "« " + text + " »", "#ffe9a8", true);
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      var female = charSex === "female";
+      if (!melNarratorVoice) melPickNarratorVoice();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = "pt-BR";
-      u.pitch = female ? 1.3 : 0.8;
-      u.rate = 1.08;
-      u.volume = 0.95;
-      var voices = window.speechSynthesis.getVoices();
-      for (var i = 0; i < voices.length; i++) {
-        if (voices[i].lang && voices[i].lang.toLowerCase().indexOf("pt") === 0) { u.voice = voices[i]; break; }
-      }
+      if (melNarratorVoice) u.voice = melNarratorVoice;
+      /* narrador medieval: grave e pausado, nada de GPS */
+      u.pitch = melNarratorMale ? 0.52 : 0.4;
+      u.rate = strong ? 0.78 : 0.84;
+      u.volume = 1;
+      if (strong) thump(52, 0.15, 0, 0.55); /* tambor grave sob a voz */
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     } catch (e) { /* sem voz no aparelho: fica só o grito na tela */ }
@@ -10030,10 +10183,10 @@
     html += "</div>";
     /* voz + tutorial */
     html += '<div class="adv-section" id="adv-voz-tutorial"><h3>🔊 Voz e tutorial</h3><p>' +
-      "Seu herói <b>grita o nome da skill</b> ao usar poderes fortes e o Poder Especial (voz do aparelho, em português).<br>" +
+      "Um <b>narrador medieval de voz grave</b> anuncia os poderes fortes e o Poder Especial, em português. A natureza também canta: pássaros de dia, vento, grilos e coruja à noite.<br>" +
       "Tutorial guiado com setas: " + (MEL.tutDone ? "<b>completo ✓</b>" : "passo " + (MEL.tutStep + 1) + "/" + MEL_TUT_STEPS.length) +
       '</p><div class="adv-actions">' +
-      '<button type="button" class="adv-btn" data-act="mel-voice">Voz das skills: ' + (MEL.voiceOn ? "ligada 🔊" : "desligada 🔇") + "</button>" +
+      '<button type="button" class="adv-btn" data-act="mel-voice">Voz medieval: ' + (MEL.voiceOn ? "ligada 🔊" : "desligada 🔇") + "</button>" +
       '<button type="button" class="adv-btn secondary" data-act="mel-voice-test">Testar a voz</button>' +
       '<button type="button" class="adv-btn secondary" data-act="mel-tutorial">Refazer tutorial guiado</button>' +
       "</div></div>";
@@ -14743,43 +14896,87 @@
     refreshUtility();
   }
 
-  /* natureza viva: pássaros de dia, grilos à noite, ondas, vento e gotas */
-  var natureNextAt = 0;
+  /* ===== natureza viva: pássaros cantando, vento soprando, grilos,
+     coruja, ondas, sino da cidade, sapo, tambor ao longe =====
+     Como no áudio de referência do Marquison: o mundo respira junto
+     com a música medieval. De dia os pássaros cantam em frases (e
+     respondem um ao outro); ao amanhecer é coro; à noite, grilos e
+     coruja; na chuva os pássaros calam e o vento sobe; em batalha a
+     natureza recua para a luta mandar no som. */
+  var natureNextAt = 0, windNextAt = 0;
+  function updateWindAmbient(biome, night) {
+    var base = { forest: 0.02, dawn: 0.018, city: 0.012, capital: 0.012,
+      desert: 0.042, snow: 0.04, mountain: 0.045, cloud: 0.05,
+      port: 0.03, beach: 0.03, river: 0.018, falls: 0.022, swamp: 0.014,
+      orc: 0.028, dragon: 0.03, castle: 0.026, ruins: 0.026, giant: 0.03,
+      cave: 0.005 }[biome];
+    if (base === undefined) base = 0.018;
+    var gust = 0.75 + Math.random() * 0.7; /* rajada vem e vai */
+    if (typeof weather !== "undefined" && weather) {
+      if (weather.kind === "tempestade") gust *= 2.1;
+      else if (weather.kind === "chuva") gust *= 1.45;
+      else if (weather.kind === "neve") gust *= 1.3;
+    }
+    if (night) gust *= 0.8;
+    if (typeof musicBattleHoldUntil === "number" && audioCtx &&
+        audioCtx.currentTime < musicBattleHoldUntil) gust *= 0.5;
+    setWindLevel(base * gust, 300 + base * gust * 7000);
+  }
   function updateNatureSounds() {
     if (!audioCtx || !soundOn || state !== "fight" || !player || player.dead) return;
-    if (time < natureNextAt) return;
     var biome = ZONES[currentZone(player.x, player.y)].biome;
     var night = isNight();
-    natureNextAt = time + 1.6 + Math.random() * 3.4;
-    if ((biome === "city" || biome === "capital") && Math.random() < 0.3) {
+    if (time >= windNextAt) { windNextAt = time + 2.4; updateWindAmbient(biome, night); }
+    if (time < natureNextAt) return;
+    var raining = typeof weather !== "undefined" && weather &&
+      (weather.kind === "chuva" || weather.kind === "tempestade");
+    var dawn = dayT > 0.9 || dayT < 0.12; /* coro do amanhecer */
+    var inBattle = typeof musicBattleHoldUntil === "number" &&
+      audioCtx.currentTime < musicBattleHoldUntil;
+    natureNextAt = time + (dawn && !night ? 0.7 : 1.1) + Math.random() * 2.4;
+    if (inBattle && Math.random() < 0.82) return; /* luta manda no som */
+    if (raining) { /* chuva: pássaro cala, ouve-se a água nas folhas */
+      if (biome !== "cave") noiseBurst(0.9, 2400, 0.028, 1500);
+      return;
+    }
+    if ((biome === "city" || biome === "capital") && Math.random() < 0.22) {
       metalClang(392, 0.05, 0, 2.2); // sino da cidade ao longe
       if (Math.random() < 0.5) metalClang(294, 0.035, 0.9, 2.4);
+      if (!night) birdPhrase(0.4, Math.random() * 1.2 - 0.6, 0.8);
     } else if (biome === "swamp") {
       tone(180, 120, 0.16, "sine", 0.05); // sapo do pântano
       tone(165, 110, 0.14, "sine", 0.04, 0.28);
-      noiseBurst(0.8, 500, 0.03, 240);
+      if (night) for (var gi = 0; gi < 3; gi++) tone(4200, 4200, 0.05, "sine", 0.02, gi * 0.13);
+      else if (Math.random() < 0.5) birdPhrase(0.2, Math.random() * 1.4 - 0.7, 0.75);
     } else if (biome === "orc" || biome === "dragon" || biome === "castle" || biome === "ruins" || biome === "giant") {
       thump(58, 0.09, 0, 0.6); // tambor de guerra ao longe
       if (Math.random() < 0.4) thump(52, 0.07, 0.55, 0.6);
-      noiseBurst(1.1, 700, 0.03, 300);
+      noiseBurst(1.1, 700, 0.03, 300); // rajada nas pedras
     } else if (biome === "cloud") {
       metalClang(1318, 0.03, 0, 1.2); // sininho de vento nas nuvens
       noiseBurst(1.2, 1000, 0.035, 450);
     } else if (biome === "port" || biome === "beach" || biome === "river" || biome === "falls") {
-      noiseBurst(1.1, 520, 0.07, 260); // onda quebrando
-      if (Math.random() < 0.4) tone(2100, 1700, 0.16, "sine", 0.035); // gaivota
+      noiseBurst(1.1, 520, 0.07, 260); // onda quebrando / água correndo
+      if (Math.random() < 0.45) birdSyllable(0, 2100, 1650, 0.18, 0.04, Math.random() * 1.2 - 0.6); // gaivota
+      else if (!night && biome === "river") birdPhrase(0.3, Math.random() * 1.4 - 0.7, 0.85);
     } else if (biome === "cave") {
       tone(1450, 900, 0.14, "sine", 0.05); // gota na caverna
       setTimeout(function () { tone(1250, 800, 0.12, "sine", 0.035); }, 240);
-    } else if (biome === "desert" || biome === "snow" || biome === "mountain" || biome === "cloud") {
+    } else if (biome === "desert" || biome === "snow" || biome === "mountain") {
       noiseBurst(1.4, biome === "desert" ? 800 : 1100, 0.045, 420); // rajada de vento
+      if (!night && biome === "mountain" && Math.random() < 0.4)
+        birdPhrase(0.2, Math.random() * 1.4 - 0.7, 0.7); // pássaro da montanha
     } else if (night) {
       for (var i = 0; i < 3; i++) tone(4200, 4200, 0.05, "sine", 0.022, i * 0.13); // grilos
-      if (Math.random() < 0.25) tone(520, 390, 0.32, "sine", 0.05); // coruja
-    } else if (biome === "forest" || biome === "city" || biome === "capital" || biome === "dawn") {
-      var base = 2400 + Math.random() * 900;
-      tone(base, base * 1.24, 0.11, "sine", 0.04); // passarinho
-      tone(base * 1.12, base * 0.92, 0.13, "sine", 0.035, 0.15);
+      if (Math.random() < 0.3) { /* coruja: dois pios graves */
+        birdSyllable(0, 520, 460, 0.3, 0.055, Math.random() * 1.2 - 0.6);
+        birdSyllable(0.42, 480, 420, 0.38, 0.05, Math.random() * 1.2 - 0.6);
+      }
+    } else { /* floresta, campo, amanhecer: os pássaros cantam */
+      birdPhrase(0, Math.random() * 1.5 - 0.75, dawn ? 1.15 : 1);
+      if (dawn || Math.random() < 0.35)
+        birdPhrase(0.55 + Math.random() * 0.5, Math.random() * 1.5 - 0.75, 0.7);
+      if (Math.random() < 0.3) noiseBurst(0.7, 1600, 0.016, 900); // folhas mexendo
     }
   }
 
