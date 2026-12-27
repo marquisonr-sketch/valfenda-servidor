@@ -18,13 +18,38 @@ outros jogadores no mesmo mundo. Ele já traz:
   na tela** (com contador de mensagens) e chat real em MENU → 🌟 Mundo Vivo.
 - **PvP online só com alvo selecionado (target)**: toque/clique em cima do
   personagem ou do nome de outro player para selecionar o alvo (moldura
-  🎯, painel com nome/level/HP; toque de novo nele ou no ✕ para limpar).
+  🎯, painel com nome/level/HP; toque no vazio ou no ✕ para limpar).
   Ataque e poderes só causam dano PvP nesse alvo selecionado e dentro do
   alcance; sem alvo, o ataque é normal contra mobs e não acerta player.
   **Dentro da cidade não tem PvP** (aviso de cidade segura). O servidor
   valida target selecionado, distância, cidade segura, ritmo e teto de
   dano; HP, vitória/derrota e renascimento em Aurora são sincronizados.
   Mobs/chefões continuam locais em cada aparelho.
+- **Missões de acordo com o level**: cada missão tem level recomendado e a
+  lista abre agrupada — **✅ para o seu level**, **🔜 próximas (até +10)**,
+  **🔒 muito acima** (bloqueadas, com quantos levels faltam) e **🏆
+  concluídas**. NPC, guia automático e rastreador da tela indicam a missão
+  do tamanho do herói; diárias/rápidas e capítulos da história também
+  mostram/escalam pelo level. Missão já aceita de save antigo continua
+  valendo, para ninguém perder progresso.
+- **Mobs pacíficos até serem atacados**: mob comum e chefão do mundo não
+  perseguem nem atacam por proximidade — só revidam depois que o player
+  atacar eles primeiro (grupo/pet/guardas não começam a briga). Cidade
+  continua segura e fugir para longe acalma o mob. Exceções claras de
+  batalha anunciada: duelo da arena PvP, guerra de guildas,
+  invasão/evento, rival do PvP aberto e chefe final da história.
+- **1 toque = alvo 🎯, 2 toques = falar/abrir** (sem botão "Falar com..."
+  na tela): tocar em cima de NPC, player, mob ou aliado pega o alvo;
+  tocar de novo no mesmo abre conversa/loja/buffer/teletransporte, o chat
+  do player, o grupo do aliado — ou ataca o mob. Longe, o herói anda
+  sozinho até lá e abre ao chegar (joystick cancela). Lojas, portais,
+  baús, barcos, casa e pontos de coleta também abrem com 2 toques.
+- **Minimizar todas as informações**: o botão **− Info** (ou tecla **H**)
+  recolhe retrato, nome, XP, minimapa, missão, MENU/ações, câmera,
+  montaria, grupo, alvo, buffs e online/chat — ficam sempre visíveis só
+  **HP, Mana e a barra de Poder** (controles de jogar continuam).
+  **+ Info** mostra tudo. Minimapa e missão também minimizam sozinhos
+  pelos botões **− Mapa** / **− Missão**. A escolha fica salva no aparelho.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
