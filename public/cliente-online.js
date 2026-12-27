@@ -7,6 +7,7 @@ window.ValfendaOnline = (() => {
   let ws = null, callbacks = {}, token = '', loginAtual = '', roleAtual = 'player';
   let reconectarTimer = null, tentativas = 0, fecharDeProposito = false;
   let jogadores = {}, ultimoSaveHash = '', saveTimer = null, naoLidas = 0, chatAberto = false;
+  let alvoAtual = null; // login do player selecionado (target de PvP)
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -88,6 +89,47 @@ window.ValfendaOnline = (() => {
     b.innerHTML = '💬' + (naoLidas ? '<span style="position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;border-radius:999px;min-width:20px;height:20px;font:800 12px system-ui;display:inline-flex;align-items:center;justify-content:center;padding:0 4px">' + Math.min(99, naoLidas) + '</span>' : '');
     b.style.position = 'fixed';
   }
+  // Painel do alvo selecionado: nome, level e HP; ✕ limpa o target.
+  function painelAlvo() {
+    if (!document.body) return null;
+    let el = document.getElementById('valfendaAlvo');
+    if (el) return el;
+    el = document.createElement('div'); el.id = 'valfendaAlvo';
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:8px;border:2px solid rgba(248,113,113,.95);border-radius:14px;background:rgba(30,10,14,.92);color:#fff1f2;font:800 13px system-ui,sans-serif;padding:7px 8px 7px 12px;box-shadow:0 8px 22px rgba(0,0,0,.5);max-width:min(86vw,360px)';
+    el.innerHTML = '<span id="valfendaAlvoInfo"></span>' +
+      '<span style="display:block;width:104px;height:8px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden"><span id="valfendaAlvoHp" style="display:block;height:100%;background:#4ade80"></span></span>' +
+      '<button id="valfendaAlvoLimpar" type="button" aria-label="Limpar alvo" style="border:0;border-radius:999px;width:28px;height:28px;background:rgba(255,255,255,.16);color:#fff;font:900 15px system-ui;cursor:pointer">✕</button>';
+    document.body.appendChild(el);
+    el.querySelector('#valfendaAlvoLimpar').addEventListener('click', () => limparAlvo(true));
+    return el;
+  }
+  function desenharAlvo() {
+    const el = painelAlvo(); if (!el) return;
+    const j = alvoAtual ? jogadores[alvoAtual] : null;
+    if (!j) { el.style.display = 'none'; return; }
+    const pct = j.maxHp ? Math.max(0, Math.min(100, (j.hp || 0) / j.maxHp * 100)) : 100;
+    el.querySelector('#valfendaAlvoInfo').textContent = '🎯 ' + (j.name || j.login) + ' · Nv ' + (j.level || 1) +
+      (j.maxHp ? ' · HP ' + Math.max(0, Math.round(j.hp || 0)) + '/' + Math.round(j.maxHp) : '');
+    const barra = el.querySelector('#valfendaAlvoHp');
+    barra.style.width = pct + '%';
+    barra.style.background = pct > 35 ? '#4ade80' : '#f87171';
+    el.style.display = 'flex';
+  }
+  function selecionarAlvo(login) {
+    if (!login || login === loginAtual || !jogadores[login]) return false;
+    alvoAtual = login;
+    desenharAlvo();
+    enviar({ tipo: 'selecionar-alvo', alvo: login });
+    if (callbacks.aoSelecionarAlvo) callbacks.aoSelecionarAlvo(jogadores[login]);
+    return true;
+  }
+  function limparAlvo(avisarServidor) {
+    const tinha = !!alvoAtual;
+    alvoAtual = null;
+    desenharAlvo();
+    if (tinha && avisarServidor !== false) enviar({ tipo: 'selecionar-alvo', alvo: '' });
+    if (tinha && callbacks.aoSelecionarAlvo) callbacks.aoSelecionarAlvo(null);
+  }
   function conectar(novoToken, cbs, info) {
     token = novoToken || token;
     callbacks = cbs || callbacks;
@@ -120,15 +162,26 @@ window.ValfendaOnline = (() => {
       }
       if (m.tipo === 'posicao' && m.jogador) {
         jogadores[m.jogador.login] = m.jogador;
+        if (m.jogador.login === alvoAtual) desenharAlvo();
         if (callbacks.aoMoverJogador) callbacks.aoMoverJogador(m.jogador);
       }
       if (m.tipo === 'saiu') {
         const quem = jogadores[m.login];
         delete jogadores[m.login];
+        if (m.login === alvoAtual) limparAlvo(false);
         if (m.login !== loginAtual) aviso('🌐 ' + (m.nome || (quem && quem.name) || m.login) + ' saiu do mundo', '#bae6fd');
         if (callbacks.aoSairJogador) callbacks.aoSairJogador(m.login);
       }
-      if ((m.tipo === 'ataque-visual' || m.tipo === 'dano-pvp' || m.tipo === 'acerto-pvp' || m.tipo === 'pvp-recusado') && callbacks.aoPvP) callbacks.aoPvP(m);
+      if (m.tipo === 'alvo-selecionado' && m.alvo) {
+        alvoAtual = m.alvo;
+        if (jogadores[m.alvo]) Object.assign(jogadores[m.alvo], { name: m.nome, level: m.level, hp: m.hp, maxHp: m.maxHp });
+        desenharAlvo();
+      }
+      if (m.tipo === 'alvo-limpo') { alvoAtual = null; desenharAlvo(); }
+      if (m.tipo === 'acerto-pvp' && m.morreu) limparAlvo(false);
+      if (m.tipo === 'dano-pvp' && m.morreu) limparAlvo(false);
+      if (m.tipo === 'pvp-recusado' && (m.motivo === 'alvo-invalido')) limparAlvo(false);
+      if ((m.tipo === 'ataque-visual' || m.tipo === 'dano-pvp' || m.tipo === 'acerto-pvp' || m.tipo === 'pvp-recusado' || m.tipo === 'alvo-selecionado') && callbacks.aoPvP) callbacks.aoPvP(m);
       if (m.tipo === 'chat') { if (m.login && m.login !== loginAtual) { naoLidas += 1; desenharBotaoChat(); } if (callbacks.aoChat) callbacks.aoChat(m.de, m.texto, m.role, m.login); }
       desenharSelo();
     };
@@ -189,13 +242,20 @@ window.ValfendaOnline = (() => {
     desconectar() {
       fecharDeProposito = true;
       clearTimeout(reconectarTimer);
-      token = ''; jogadores = {};
+      token = ''; jogadores = {}; alvoAtual = null; desenharAlvo();
       if (ws) { try { ws.close(); } catch (e) { /* já fechado */ } }
       desenharSelo();
     },
     enviarPosicao(p) { enviar(Object.assign({ tipo: 'posicao' }, p || {})); },
     enviarChat(texto) { enviar({ tipo: 'chat', texto }); },
-    enviarAtaque(alvo, dano, poder) { enviar({ tipo: 'ataque', alvo, dano, poder }); },
+    selecionarAlvo,
+    limparAlvo() { limparAlvo(true); },
+    alvo: () => alvoAtual,
+    // Só manda dano PvP para o target selecionado; sem target vai alvo vazio
+    // (ataque normal/visual, sem acertar nenhum player).
+    enviarAtaque(alvo, dano, poder) {
+      enviar({ tipo: 'ataque', alvo: alvo && alvo === alvoAtual ? alvo : '', dano, poder });
+    },
     aviso,
     salvar() { enviar({ tipo: 'salvar' }); sincronizarSave(true); },
     conectado: () => !!(ws && ws.readyState === 1),

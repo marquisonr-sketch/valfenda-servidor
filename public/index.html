@@ -5175,6 +5175,7 @@
 
   /* ===== Valfenda Online: servidor real (login, presença, posição, chat) ===== */
   var onlinePlayers = {}, onlineActors = {}, onlineLastPos = 0, onlineLastX = null, onlineLastY = null;
+  var onlineTargetLogin = null, onlineTargetHintAt = 0; /* target PvP: só o player tocado */
   function onlineActor(j) {
     var a = onlineActors[j.login];
     if (!a) {
@@ -5224,7 +5225,14 @@
     ValfendaOnline.conectar(token, {
       aoEntrarJogador: function (j) { if (j && j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); } },
       aoMoverJogador: function (j) { if (j && j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); } },
-      aoSairJogador: function (quem) { delete onlinePlayers[quem]; delete onlineActors[quem]; },
+      aoSairJogador: function (quem) {
+        delete onlinePlayers[quem]; delete onlineActors[quem];
+        if (onlineTargetLogin === quem) onlineTargetLogin = null;
+      },
+      aoSelecionarAlvo: function (j) {
+        onlineTargetLogin = j ? j.login : null;
+        if (j && player) floater(player.x, player.y - 92, "🎯 Alvo: " + (j.name || j.login) + " · Nv " + (j.level || 1), "#fda4af", true);
+      },
       aoAbrirChat: function () {
         try { if (typeof openMundo === "function") openMundo("chat"); } catch (e) {}
         var inp = document.querySelector("#mundoChatInput, .mundo-chat input, input[placeholder*='chat' i]");
@@ -5249,9 +5257,19 @@
           var alvo = onlineActors[m.alvo];
           if (alvo) { alvo.hp = m.hp; alvo.maxHp = m.maxHp; alvo.flash = 0.25; alvo.hitstun = 0.18;
             floater(alvo.x, alvo.y - 70, "-" + m.dano, "#fde68a", true); }
-          if (m.morreu) announce("VITÓRIA NO PVP!", "Você venceu " + (m.nome || "o jogador") + ".", 2.4);
+          if (m.morreu) { onlineTargetLogin = null; announce("VITÓRIA NO PVP!", "Você venceu " + (m.nome || "o jogador") + ".", 2.4); }
+        } else if (m.tipo === "alvo-selecionado") {
+          onlineTargetLogin = m.alvo;
         } else if (m.tipo === "pvp-recusado") {
-          floater(player.x, player.y - 70, m.motivo === "cidade-segura" ? "Cidade segura: sem PvP" : "Alvo longe demais", "#bae6fd");
+          var motivos = {
+            "cidade-segura": "Cidade segura: sem PvP aqui",
+            "longe": "Alvo longe demais",
+            "sem-alvo": "Toque em um player para selecionar o alvo",
+            "alvo-nao-selecionado": "Só ataca o alvo selecionado 🎯",
+            "alvo-invalido": "Alvo não está mais online"
+          };
+          if (m.motivo === "alvo-invalido") onlineTargetLogin = null;
+          floater(player.x, player.y - 70, motivos[m.motivo] || "PvP recusado", "#bae6fd", true);
         }
       },
       aoChat: function (de, texto, chatRole, deLogin) {
@@ -5286,8 +5304,24 @@
       if (!a || !j || dist2(player.x, player.y, a.x, a.y) > 1700) return;
       var pp = projPoint(a.x, a.y);
       if (!pp || pp.x < -180 || pp.x > W + 180 || pp.y < -220 || pp.y > H + 180) return;
+      var isTarget = onlineTargetLogin === login;
       ctx.save(); ctx.textAlign = "center";
-      ctx.globalAlpha = 0.32; circ(pp.x, pp.y + 16, 26, j.role === "admin" ? "#facc15" : "#38bdf8"); ctx.globalAlpha = 1;
+      ctx.globalAlpha = isTarget ? 0.5 : 0.32;
+      circ(pp.x, pp.y + 16, isTarget ? 34 + Math.sin(time * 7) * 3 : 26, isTarget ? "#ef4444" : (j.role === "admin" ? "#facc15" : "#38bdf8"));
+      ctx.globalAlpha = 1;
+      if (isTarget) {
+        /* moldura do target: cantos vermelhos/dourados ao redor do personagem */
+        ctx.strokeStyle = "#f87171"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+        var bx = 46, by0 = -104, by1 = 34, bl = 18;
+        [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function (c) {
+          var cx2 = pp.x + c[0] * bx, cy2 = pp.y + (c[1] < 0 ? by0 : by1);
+          ctx.beginPath();
+          ctx.moveTo(cx2 - c[0] * bl, cy2); ctx.lineTo(cx2, cy2); ctx.lineTo(cx2, cy2 - c[1] * bl);
+          ctx.stroke();
+        });
+        ctx.fillStyle = "#fecdd3"; ctx.font = "900 17px Rajdhani, sans-serif";
+        ctx.fillText("🎯 ALVO", pp.x, pp.y - 112);
+      }
       /* personagem completo (mesmo motor do herói), não só marcador;
          quando o 3D está ativo ele aparece como modelo 3D e aqui fica nome/HP */
       if (!(typeof G3 !== "undefined" && G3.ready)) {
@@ -5295,11 +5329,11 @@
         try { drawCharacter(a, 0, 0); } catch (e) {}
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
-      var label = (j.role === "admin" ? "👑 " : "🌐 ") + (j.name || j.login) + " · Nv " + (j.level || 1);
+      var label = (isTarget ? "🎯 " : (j.role === "admin" ? "👑 " : "🌐 ")) + (j.name || j.login) + " · Nv " + (j.level || 1);
       ctx.font = "900 15px Rajdhani, sans-serif"; ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(8,14,16,0.88)"; ctx.lineJoin = "round";
       ctx.strokeText(label, pp.x, pp.y - 86);
-      ctx.fillStyle = j.role === "admin" ? "#fde68a" : "#bae6fd";
+      ctx.fillStyle = isTarget ? "#fecdd3" : (j.role === "admin" ? "#fde68a" : "#bae6fd");
       ctx.fillText(label, pp.x, pp.y - 86);
       if (j.maxHp) {
         var w = 64, pct = Math.max(0, Math.min(1, (j.hp || 0) / j.maxHp));
@@ -6658,17 +6692,33 @@
     if (Math.abs(camPitchTarget - camPitch) < 0.0008) camPitch = camPitchTarget;
   }
   (function bindCameraControls() {
-    var pointers = {}, pinchDist = 0, lastTap = 0;
+    var pointers = {}, pinchDist = 0, lastTap = 0, tapStarts = {};
     canvas.style.touchAction = "none";
+    /* Toque curto em cima do personagem/nome de outro player = selecionar
+       target de PvP. Arrastar continua girando a câmera. */
+    function onlineTargetAt(clientX, clientY) {
+      if (!player || !window.ValfendaOnline || !ValfendaOnline.conectado()) return null;
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      var sx2 = (clientX - rect.left) * W / rect.width;
+      var sy2 = (clientY - rect.top) * H / rect.height;
+      var best = null, bestScore = 1;
+      Object.keys(onlineActors).forEach(function (lg) {
+        var a = onlineActors[lg];
+        if (!a || dist2(player.x, player.y, a.x, a.y) > 1700) return;
+        var pp = projPoint(a.x, a.y);
+        if (!pp) return;
+        /* corpo + nome/HP acima da cabeça */
+        var dx = (sx2 - pp.x) / 62, dy = (sy2 - (pp.y - 34)) / 86;
+        var score = dx * dx + dy * dy;
+        if (score < bestScore) { bestScore = score; best = lg; }
+      });
+      return best;
+    }
     canvas.addEventListener("pointerdown", function (e) {
       if (state !== "fight") return;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-      var now = performance.now();
-      if (now - lastTap < 320 && Object.keys(pointers).length === 1) {
-        camYaw = player.viewAngle || camYaw; camDragT = time; // toque duplo: atrás
-        floater(player.x, player.y - 80, "Câmera atrás do personagem", "#bae6fd");
-      }
-      lastTap = now;
+      tapStarts[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
     });
     canvas.addEventListener("pointermove", function (e) {
       var p0 = pointers[e.pointerId];
@@ -6683,13 +6733,40 @@
         pinchDist = d;
         camDragT = time;
       } else if (ids.length === 1) {
+        var ts0 = tapStarts[e.pointerId];
+        if (ts0 && Math.hypot(e.clientX - ts0.x, e.clientY - ts0.y) > 14) ts0.moved = true;
         camYaw -= dx * 0.0052;
         camYawVel = -dx * 0.16;
         camPitchTarget = clamp(camPitchTarget + dy * 0.0028, 0.58, 1);
         camDragT = time;
       }
     });
-    function endPointer(e) { delete pointers[e.pointerId]; pinchDist = 0; }
+    function endPointer(e) {
+      var ts = tapStarts[e.pointerId];
+      delete pointers[e.pointerId]; delete tapStarts[e.pointerId]; pinchDist = 0;
+      if (!ts || ts.moved || state !== "fight" || performance.now() - ts.t > 450) return;
+      var alvoToc = onlineTargetAt(e.clientX, e.clientY);
+      if (alvoToc) {
+        lastTap = 0;
+        if (onlineTargetLogin === alvoToc) {
+          onlineTargetLogin = null;
+          if (window.ValfendaOnline) ValfendaOnline.limparAlvo();
+          floater(player.x, player.y - 86, "Alvo limpo", "#bae6fd", true);
+        } else if (window.ValfendaOnline && ValfendaOnline.selecionarAlvo(alvoToc)) {
+          onlineTargetLogin = alvoToc;
+          var aj = onlinePlayers[alvoToc];
+          if (aj && (inCityRect(player.x, player.y, 0) || inCityRect(aj.x, aj.y, 0)))
+            floater(player.x, player.y - 112, "Cidade segura: PvP só fora da cidade", "#bae6fd", true);
+        }
+        return;
+      }
+      var nowTap = performance.now();
+      if (nowTap - lastTap < 320) {
+        camYaw = player.viewAngle || camYaw; camDragT = time; // toque duplo: atrás
+        floater(player.x, player.y - 80, "Câmera atrás do personagem", "#bae6fd");
+      }
+      lastTap = nowTap;
+    }
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("wheel", function (e) {
@@ -10432,15 +10509,31 @@
     if (f.isPlayer) melTutFlag("attack");
     f.attack = { type: type, t: 0, dur: def.dur, hasHit: false, spawned: false, swung: false, weapon: atkWeapon };
     if (f.isPlayer && window.ValfendaOnline && ValfendaOnline.conectado()) {
+      /* PvP só no target selecionado tocando no player; sem alvo, o ataque
+         continua normal contra mobs e não acerta nenhum player. */
       var pvpRange = isRangedWeapon(atkWeapon) || type === "special" ? 820 : 460;
-      var bestPvp = null, bestPvpD = pvpRange;
-      Object.keys(onlineActors).forEach(function (lg) {
-        var oa2 = onlineActors[lg], od = dist2(f.x, f.y, oa2.x, oa2.y);
-        if (od < bestPvpD) { bestPvpD = od; bestPvp = oa2; }
-      });
+      var alvoPvp = onlineTargetLogin ? onlineActors[onlineTargetLogin] : null;
+      if (alvoPvp && !onlinePlayers[onlineTargetLogin]) { alvoPvp = null; onlineTargetLogin = null; }
       var pvpDano = Math.round((10 + (f.level || 1) * 2.2) * (type === "heavy" ? 1.7 : type === "special" ? 2.1 : 1));
-      ValfendaOnline.enviarAtaque(bestPvp ? bestPvp.onlineLogin : "", pvpDano, type);
-      if (bestPvp) faceToward(f, bestPvp.x, bestPvp.y);
+      if (!alvoPvp) {
+        ValfendaOnline.enviarAtaque("", pvpDano, type);
+        var pertoSemAlvo = Object.keys(onlineActors).some(function (lg) {
+          return dist2(f.x, f.y, onlineActors[lg].x, onlineActors[lg].y) <= pvpRange;
+        });
+        if (pertoSemAlvo && time - onlineTargetHintAt > 4) {
+          onlineTargetHintAt = time;
+          floater(f.x, f.y - 86, "Toque no player para selecionar o alvo 🎯", "#bae6fd", true);
+        }
+      } else if (inCityRect(f.x, f.y, 0) || inCityRect(alvoPvp.x, alvoPvp.y, 0)) {
+        ValfendaOnline.enviarAtaque("", pvpDano, type);
+        floater(f.x, f.y - 86, "Cidade segura: sem PvP aqui", "#bae6fd", true);
+      } else if (dist2(f.x, f.y, alvoPvp.x, alvoPvp.y) > pvpRange) {
+        ValfendaOnline.enviarAtaque("", pvpDano, type);
+        floater(f.x, f.y - 86, "Alvo longe demais 🎯", "#bae6fd", true);
+      } else {
+        faceToward(f, alvoPvp.x, alvoPvp.y);
+        ValfendaOnline.enviarAtaque(alvoPvp.onlineLogin, pvpDano, type);
+      }
     }
     if (f.isPlayer && type !== "special") {
       if (atkWeapon === "bow") sfx.bowDraw(); // estica a corda antes de soltar a flecha
