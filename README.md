@@ -91,7 +91,12 @@ outros jogadores no mesmo mundo. Ele já traz:
   conta, mostrar senha e o botão ENTRAR já funcionam, e se entrar antes
   do carregamento terminar, o jogo retoma a sessão e entra direto. A
   arte de carregamento é só visual (nunca come o toque), a tela inicial
-  rola normalmente e o teclado não trava o jogo ao abrir.
+  rola normalmente e o teclado não trava o jogo ao abrir. Nenhuma camada
+  da interface de luta (barra superior, HUD, controles, barra de
+  poderes, selo/chat online) fica por cima do cartão de login: as abas
+  **Entrar / Criar conta grátis** e o botão **▶ ENTRAR** são clicáveis
+  no celular e no PC, e o login cabe na primeira tela sem precisar
+  rolar para achar os botões.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
