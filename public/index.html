@@ -2045,6 +2045,264 @@
   .elem-btn small { display: block; font-size: 11.5px; color: #c9d6cd; font-weight: 700; }
   .elem-btn[aria-pressed="true"] { background: rgba(255,255,255,.18); box-shadow: 0 0 14px var(--ec, #ffd977); }
   .boss-count { font-family: "Cinzel", serif; font-size: clamp(22px, 5vw, 32px); font-weight: 900; color: #fca5a5; }
+  /* ===== FORMATO DA TELA: Celular / PC / Automático =====
+     Pedido do Marquison: tela organizada para celular e uma para PC,
+     mais espaçosa para mexer, sem os botões atrapalharem o jogo.
+     Regra dos dois formatos: botões só nas bordas/cantos, centro da
+     tela livre para ver o personagem e o mundo. HP/Mana (canto de
+     cima) e barra de Poder (embaixo) ficam sempre; − Info continua
+     minimizando todas as informações. A escolha fica salva. */
+  .layout-picker{ margin:10px 0 2px; }
+  .layout-picker > b{ display:block; font-size:14.5px; color:#ffe9a8; margin-bottom:7px; }
+  .layout-opts{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .layout-opt{ cursor:pointer; font:inherit; font-weight:900; font-size:15px; color:#eef3ec;
+    min-height:54px; padding:8px 6px; border-radius:13px; line-height:1.15;
+    background:rgba(255,255,255,.07); border:1.5px solid rgba(255,255,255,.25);
+    touch-action:manipulation; }
+  .layout-opt small{ display:block; font-size:11.5px; font-weight:800; color:#a9bcae; margin-top:2px; }
+  .layout-opt[aria-pressed="true"]{ border-color:#ffd977; color:#fff3c4;
+    background:linear-gradient(180deg,rgba(122,90,20,.95),rgba(58,40,8,.97));
+    box-shadow:0 0 14px rgba(255,217,119,.4); }
+  .layout-opt[aria-pressed="true"] small{ color:#ffe9a8; }
+  .layout-opt:active{ filter:brightness(1.3); }
+  #layoutHint{ margin:7px 0 0; font-size:13px; font-weight:800; color:#c9d6cd; }
+  /* dentro do MENU do jogo: aparece só com o MENU aberto */
+  .utility .menu-layout{ display:none; }
+  .utility.open .menu-layout{ display:block; grid-column:1 / -1;
+    background:rgba(10,20,26,.55); border:1.5px solid rgba(232,182,76,.45);
+    border-radius:14px; padding:8px; }
+  .menu-layout > b{ display:block; font-size:13.5px; color:#ffe9a8; margin-bottom:6px; }
+  .menu-layout .layout-opt{ min-height:50px; font-size:14px; }
+  /* dica de teclas: só no formato PC, cantinho sem cobrir o jogo */
+  .pc-keys{ display:none; }
+  body.layout-pc[data-state="fight"] .pc-keys{
+    display:block; position:absolute; left:16px; z-index:5; pointer-events:none;
+    bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    max-width:min(440px,46vw); padding:6px 11px; border-radius:11px;
+    background:rgba(10,16,30,.72); border:1px solid rgba(212,175,55,.5);
+    color:#e7d8b7; font-size:12.5px; font-weight:800; line-height:1.45; }
+  body.hud-minimized .pc-keys{ display:none !important; }
+
+  /* ---------- formato CELULAR: botões grandes e afastados ---------- */
+  body.layout-celular .player-frame{ width:min(252px,58vw); }
+  body.layout-celular .quest-tracker{ top:122px; width:min(200px,50vw); }
+  body.layout-celular .minimap-wrap{ width:104px; }
+  body.layout-celular .hud-toggle{ right:8px; left:auto; top:124px; width:64px; min-height:50px; }
+  body.layout-celular .menu-toggle{ right:8px; top:180px; width:64px; min-height:52px; }
+  body.layout-celular[data-state="fight"] .utility{ right:8px; top:238px; width:64px; gap:8px; }
+  body.layout-celular .utility:not(.open) .util-btn{ width:64px; min-height:52px; }
+  /* Poder especial e Buffer ficam no MENU: a lateral direita respira */
+  body.layout-celular .utility:not(.open) .util-btn:nth-child(3),
+  body.layout-celular .utility:not(.open) .util-btn:nth-child(4){ display:none !important; }
+  body.layout-celular[data-state="fight"] .utility.open{
+    top:238px; right:8px; width:min(344px,calc(100vw - 16px));
+    max-height:calc(100dvh - 370px); overflow-y:auto; }
+  body.layout-celular .info-min-chip.map{ right:78px; top:124px; }
+  body.layout-celular .info-min-chip.quest{ left:214px; top:122px; }
+  body.layout-celular .toolbar{ left:8px; top:292px; }
+  body.layout-celular .cam-btns{ left:118px; top:292px; flex-direction:row; gap:6px; }
+  body.layout-celular .cam-btns button{ width:46px; height:46px; }
+  body.layout-celular .joystick{ width:140px; height:140px;
+    left:max(12px,env(safe-area-inset-left,0px));
+    bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-celular .controls .cluster:not(.move){
+    right:max(12px,env(safe-area-inset-right,0px));
+    bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    grid-template-columns:64px 92px; grid-template-rows:64px 92px; gap:12px; }
+  body.layout-celular .controls .pad-btn, body.layout-celular #btnHeavy{ width:64px; height:64px; }
+  body.layout-celular #btnAtk{ width:92px; height:92px; }
+  body.layout-celular[data-state="fight"] .skillbar{ width:min(860px,calc(100% - 12px));
+    background:linear-gradient(180deg,rgba(24,20,38,.72),rgba(10,8,20,.84)); }
+  body.layout-celular .skill-btn{ min-height:64px; }
+  body.layout-celular[data-state="fight"] #btnMount{ left:164px;
+    bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-celular .fly-controls{ left:164px;
+    bottom:calc(226px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-celular .party-frames{ left:12px; width:140px;
+    bottom:calc(302px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-celular[data-admin="1"][data-state="fight"] .admin-bar{
+    left:50%; right:auto; top:calc(max(env(safe-area-inset-top,0px),0px) + 104px);
+    bottom:auto; width:auto; flex-direction:row; transform:translateX(-50%); }
+  body.layout-celular .target-frame{ top:calc(max(env(safe-area-inset-top,0px),0px) + 158px);
+    width:min(320px,64vw); }
+  /* online/chat/alvo (cliente-online.js) no lugar certo do celular */
+  body.layout-celular #valfendaOnlineSelo{ left:auto !important; right:8px !important;
+    top:358px !important; max-width:76px !important; font-size:11px !important;
+    padding:6px 8px !important; text-align:center !important; }
+  body.layout-celular #valfendaChatBtn{ width:56px !important; height:56px !important;
+    right:188px !important;
+    bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+  body.layout-celular #valfendaAlvo{ top:calc(env(safe-area-inset-top,0px) + 52px) !important;
+    max-width:min(92vw,360px) !important; }
+  body.layout-celular #valfendaAvisos{ top:calc(env(safe-area-inset-top,0px) + 104px) !important; }
+
+  /* celular em pé: poderes 5+5, polegares nos cantos, meio livre */
+  @media (max-width:700px) and (orientation:portrait){
+    body.layout-celular .player-frame{ width:min(216px,54vw); }
+    body.layout-celular .quest-tracker{ top:116px; width:min(188px,48vw); }
+    body.layout-celular .minimap-wrap{ width:92px; }
+    body.layout-celular .hud-toggle{ top:112px; width:62px; }
+    body.layout-celular .menu-toggle{ top:168px; width:62px; }
+    body.layout-celular[data-state="fight"] .utility{ top:226px; width:62px; }
+    body.layout-celular .utility:not(.open) .util-btn{ width:62px; }
+    body.layout-celular[data-state="fight"] .utility.open{ top:226px;
+      max-height:calc(100dvh - 360px); }
+    body.layout-celular .info-min-chip.map{ right:76px; top:112px; }
+    body.layout-celular .info-min-chip.quest{ left:calc(48vw + 14px); top:116px; }
+    body.layout-celular .toolbar{ top:286px; }
+    body.layout-celular .cam-btns{ left:116px; top:286px; }
+    body.layout-celular .joystick{ width:132px; height:132px;
+      bottom:calc(156px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular .controls .cluster:not(.move){
+      bottom:calc(156px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      grid-template-columns:60px 88px; grid-template-rows:60px 88px; gap:10px; }
+    body.layout-celular .controls .pad-btn, body.layout-celular #btnHeavy{ width:60px; height:60px; }
+    body.layout-celular #btnAtk{ width:88px; height:88px; }
+    body.layout-celular #skillBarButtons{ grid-template-columns:repeat(5,minmax(0,1fr)); }
+    body.layout-celular .skill-btn{ min-height:58px; }
+    body.layout-celular .mu-potion{ width:50px; min-height:58px; }
+    /* montaria e chat empilhados no vão entre os dois polegares */
+    body.layout-celular[data-state="fight"] #btnMount{ left:calc(50% - 51px); width:68px; font-size:12.5px;
+      bottom:calc(156px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular #valfendaChatBtn{ left:calc(50% - 45px) !important; right:auto !important;
+      bottom:calc(222px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+    body.layout-celular .fly-controls{ left:calc(50% - 86px);
+      bottom:calc(288px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular #valfendaOnlineSelo{ top:344px !important; }
+    body.layout-celular .target-frame{ top:calc(max(env(safe-area-inset-top,0px),0px) + 206px);
+      width:min(300px,72vw); }
+  }
+  @media (max-width:700px) and (orientation:portrait) and (max-height:760px){
+    body.layout-celular .quest-tracker span{ -webkit-line-clamp:1; }
+    body.layout-celular .quick-quest-btn{ display:none !important; }
+    body.layout-celular .toolbar{ top:234px; }
+    body.layout-celular .cam-btns{ top:234px; }
+    body.layout-celular .cam-btns button{ width:44px; height:44px; }
+    body.layout-celular .party-frames{ display:none !important; }
+  }
+  /* celular estreito em pé: polegares menores, vão do meio continua livre */
+  @media (max-width:380px) and (orientation:portrait){
+    body.layout-celular .joystick{ width:120px; height:120px;
+      bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular .controls .cluster:not(.move){
+      bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      grid-template-columns:54px 78px; grid-template-rows:54px 78px; gap:8px; }
+    body.layout-celular .controls .pad-btn, body.layout-celular #btnHeavy{ width:54px; height:54px; }
+    body.layout-celular #btnAtk{ width:78px; height:78px; }
+    body.layout-celular[data-state="fight"] #btnMount{ left:calc(50% - 36px); width:62px;
+      bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular #valfendaChatBtn{ left:calc(50% - 32px) !important;
+      width:54px !important; height:54px !important;
+      bottom:calc(214px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+  }
+
+  /* celular deitado: faixa de cima organizada, cantos de baixo livres */
+  @media (orientation:landscape) and (max-height:560px){
+    body.layout-celular .player-frame{ width:min(270px,40vw); }
+    body.layout-celular .quest-tracker{ display:none !important; }
+    body.layout-celular .info-min-chip.quest{ display:none !important; }
+    body.layout-celular .minimap-wrap{ width:92px; }
+    body.layout-celular .hud-toggle{ right:108px; top:8px; width:62px; min-height:48px; }
+    body.layout-celular .menu-toggle{ right:178px; top:8px; width:62px; min-height:48px; }
+    body.layout-celular .info-min-chip.map{ right:108px; top:62px; }
+    body.layout-celular[data-state="fight"] .utility:not(.open){ display:none !important; }
+    body.layout-celular[data-state="fight"] .utility.open{ top:64px; right:8px;
+      width:min(560px,calc(100vw - 16px)); grid-template-columns:repeat(3,1fr);
+      max-height:calc(100dvh - 76px); }
+    body.layout-celular .toolbar{ left:8px; top:118px; }
+    body.layout-celular .cam-btns{ left:118px; top:118px; flex-direction:row; gap:6px; }
+    body.layout-celular .cam-btns button{ width:44px; height:44px; }
+    body.layout-celular .joystick{ width:118px; height:118px;
+      bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular .controls .cluster:not(.move){
+      bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      grid-template-columns:56px 80px; grid-template-rows:56px 80px; gap:10px; }
+    body.layout-celular .controls .pad-btn, body.layout-celular #btnHeavy{ width:56px; height:56px; }
+    body.layout-celular #btnAtk{ width:80px; height:80px; }
+    body.layout-celular .skill-btn, body.layout-celular .mu-potion{ min-height:52px; }
+    body.layout-celular .mu-potion{ width:54px; }
+    body.layout-celular[data-state="fight"] #btnMount{ left:142px;
+      bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular .fly-controls{ left:242px;
+      bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular #valfendaOnlineSelo{ left:50% !important; right:auto !important;
+      top:calc(env(safe-area-inset-top,0px) + 8px) !important;
+      transform:translateX(-50%); max-width:200px !important; }
+    body.layout-celular #valfendaChatBtn{ right:166px !important;
+      bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+    body.layout-celular .target-frame{ top:calc(max(env(safe-area-inset-top,0px),0px) + 96px);
+      width:min(330px,38vw); }
+    body.layout-celular[data-admin="1"][data-state="fight"] .admin-bar{
+      top:auto; bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+    body.layout-celular .party-frames{ left:12px;
+      bottom:calc(232px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  }
+
+  /* ---------- formato PC: tela larga, mouse e teclas ---------- */
+  body.layout-pc .joystick, body.layout-pc .controls .cluster{ display:none !important; }
+  body.layout-pc .player-frame{ width:min(380px,36vw); }
+  body.layout-pc .quest-tracker{ top:150px; left:16px; width:min(300px,32vw); }
+  body.layout-pc .minimap-wrap{ width:168px; right:16px; top:12px; }
+  body.layout-pc .minimap-wrap canvas{ height:84px; }
+  body.layout-pc .hud-toggle{ right:16px; left:auto; top:166px; width:76px; min-height:50px; }
+  body.layout-pc .menu-toggle{ right:16px; top:224px; width:76px; min-height:52px; }
+  body.layout-pc[data-state="fight"] .utility{ right:16px; top:284px; width:76px; gap:8px; }
+  body.layout-pc .utility:not(.open) .util-btn{ width:76px; min-height:56px; font-size:12px; }
+  body.layout-pc[data-state="fight"] .utility.open{ top:150px; right:16px;
+    width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 290px); overflow-y:auto; }
+  body.layout-pc .info-min-chip.map{ right:100px; top:166px; }
+  body.layout-pc .info-min-chip.quest{ left:324px; top:150px; }
+  body.layout-pc .toolbar{ left:16px; top:348px; }
+  body.layout-pc .cam-btns{ left:124px; top:348px; flex-direction:row; gap:6px; }
+  body.layout-pc .cam-btns button{ width:48px; height:48px; }
+  body.layout-pc .party-frames{ left:16px; top:412px; bottom:auto; width:170px; }
+  body.layout-pc[data-state="fight"] .skillbar{ width:min(1080px,calc(100% - 32px));
+    padding:8px 10px 9px;
+    background:linear-gradient(180deg,rgba(24,20,38,.84),rgba(10,8,20,.92)); }
+  body.layout-pc #skillBarButtons{ grid-template-columns:repeat(10,minmax(0,1fr)); gap:7px; }
+  body.layout-pc .skill-btn{ min-height:72px; }
+  body.layout-pc .skill-btn svg{ width:32px; height:32px; }
+  body.layout-pc .skill-btn .skill-name{ font-size:10.5px; }
+  body.layout-pc .mu-potion{ width:68px; min-height:72px; }
+  body.layout-pc[data-state="fight"] #btnMount{ left:16px;
+    bottom:calc(130px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-pc .fly-controls{ left:120px;
+    bottom:calc(130px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
+  body.layout-pc .target-frame{ top:calc(max(env(safe-area-inset-top,0px),0px) + 108px);
+    width:min(380px,40vw); }
+  body.layout-pc[data-admin="1"][data-state="fight"] .admin-bar{
+    left:50%; right:auto; top:calc(max(env(safe-area-inset-top,0px),0px) + 182px);
+    bottom:auto; width:auto; flex-direction:row; transform:translateX(-50%); }
+  body.layout-pc .panel{ width:min(980px,94vw); }
+  body.layout-pc #valfendaOnlineSelo{ left:50% !important;
+    transform:translateX(-50%); top:calc(env(safe-area-inset-top,0px) + 10px) !important; }
+  body.layout-pc #valfendaAlvo{ top:calc(env(safe-area-inset-top,0px) + 56px) !important; }
+  body.layout-pc #valfendaAvisos{ top:calc(env(safe-area-inset-top,0px) + 104px) !important; }
+  body.layout-pc #valfendaChatBtn{ right:16px !important;
+    bottom:calc(134px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+  /* PC forçado numa tela estreita: continua cabendo sem cobrir tudo */
+  @media (max-width:700px){
+    body.layout-pc .player-frame{ width:min(300px,56vw); }
+    body.layout-pc .quest-tracker{ width:min(240px,52vw); top:128px; left:8px; }
+    body.layout-pc .minimap-wrap{ width:104px; right:8px; }
+    body.layout-pc .minimap-wrap canvas{ height:56px; }
+    body.layout-pc .hud-toggle{ right:8px; top:124px; width:64px; }
+    body.layout-pc .menu-toggle{ right:8px; top:180px; width:64px; }
+    body.layout-pc[data-state="fight"] .utility{ right:8px; top:238px; width:64px; }
+    body.layout-pc .utility:not(.open) .util-btn{ width:64px; min-height:50px; }
+    body.layout-pc .info-min-chip.map{ right:78px; top:124px; }
+    body.layout-pc .info-min-chip.quest{ left:calc(52vw + 14px); top:128px; }
+    body.layout-pc .toolbar{ left:8px; top:300px; }
+    body.layout-pc .cam-btns{ left:116px; top:300px; }
+    body.layout-pc .party-frames{ display:none !important; }
+    body.layout-pc .skill-btn{ min-height:56px; }
+    body.layout-pc .skill-btn .skill-name{ display:none; }
+    body.layout-pc .mu-potion{ width:50px; min-height:56px; }
+    body.layout-pc .pc-keys{ display:none !important; }
+    body.layout-pc #valfendaChatBtn{ right:10px !important;
+      bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+  }
+
 </style>
 </head>
 <body data-state="menu" data-auth="out" data-admin="0">
@@ -2260,6 +2518,7 @@
             <li><b>Qualidade:</b> em <b>MENU → ⚙ Qualidade</b> escolha Automática, Baixa, Média, Alta, Ultra ou <b>Avançado</b> (máximo realismo adaptativo), ligue botões grandes, a música épica medieval (violino, coro e tambores de guerra) e o medidor de FPS.</li>
             <li><b>Toque nos personagens:</b> <b>1 toque</b> em cima de um NPC, player ou mob pega o <b>alvo 🎯</b>; <b>2 toques</b> (toque de novo no mesmo personagem) <b>fala/abre</b> — conversa, loja, buffer, teletransporte ou chat do player; no mob, o 2º toque ataca. Não tem mais botão “Falar com...” na tela. Lojas, portais, baús e pontos de coleta também abrem com 2 toques.</li>
             <li><b>Minimizar as informações:</b> toque em <b>− Info</b> (ou aperte <b>H</b>) para recolher <b>todas as informações</b> da tela — retrato, nome, XP, minimapa, missão, MENU, ações, câmera, montaria, grupo, alvo, buffs e online/chat. Ficam sempre visíveis só <b>HP, Mana e a barra de Poder</b> (e os controles de jogar). Toque em <b>+ Info</b> para mostrar tudo. O minimapa e o painel de missão também têm botão próprio <b>− Mapa</b> / <b>− Missão</b>. Sua escolha fica salva.</li>
+            <li><b>Formato da tela (celular ou PC):</b> em <b>MENU → 📱💻 Formato da tela</b> (ou MENU → ⚙ Qualidade) escolha <b>Automático</b> (o jogo reconhece o aparelho), <b>📱 Celular</b> (botões grandes e afastados nos cantos, poderes em 2 fileiras em pé) ou <b>💻 PC</b> (tela larga, sem joystick: <b>WASD</b> anda, <b>Shift</b> corre, arrastar o <b>mouse</b> gira a câmera, <b>roda do mouse</b> dá zoom, <b>1–0</b> poderes, <b>J/K/L</b> ataque, <b>E</b> falar). Nos dois formatos os botões ficam nas bordas, sem cobrir o personagem, e <b>1 clique/toque pega o alvo, 2 cliques/toques fala/abre</b>. A escolha fica salva neste aparelho.</li>
             <li><b>Controles:</b> toque duas vezes no joystick para dar uma investida rápida; arraste na tela para girar a câmera atrás do herói e pinçe para zoom.</li>
           </ul>
           <button type="button" class="menu-btn" id="howCloseBtn">Entendi, vamos jogar!</button>
@@ -2294,6 +2553,15 @@
         <div class="adv-section">
           <h3>Som, controles e salvamento</h3>
           <p>Som de MMORPG medieval clássico, sem toque eletrônico de videogame antigo: trilhas épicas medievais nesse clima de cinema — violino em destaque sobre cordas e coro suaves, tambores de guerra profundos, trompas heroicas, violoncelo, alaúde e sinos, começando suaves, crescendo até o clímax e fechando com calma — com uma música própria para a cidade, a viagem, a noite, a batalha e o chefão, com o <b>violino medieval como instrumento principal</b>, deslizando entre as notas sobre alaúde, coro, trompas e tambores. Cada classe ataca com o som dela: <b>mago com magia arcana, arqueiro e elfo com o arco disparando (corda, madeira e flecha no ar), guerreiro com espada pesada, anão com martelo e pedra, paladina com lança e sino sagrado, assassina com adagas nas sombras e curandeira com sinos de luz</b> — no golpe e no impacto, com o som vindo do lado certo do ouvido. Monstros rosnando, sino da cidade, sapos no pântano, tambor de guerra ao longe, poções, fanfarra ao subir de level, passos por terreno e natureza. O áudio é leve e contínuo, feito para tocar sem ruído e sem parar no celular. O progresso salva sozinho a cada poucos segundos na sua conta.</p>
+          <div class="layout-picker">
+            <b>📱💻 Formato da tela</b>
+            <div class="layout-opts" role="group" aria-label="Formato da tela: celular, PC ou automático">
+              <button type="button" class="layout-opt" data-layout-opt="auto" aria-pressed="true">Automático<small>o jogo escolhe pelo aparelho</small></button>
+              <button type="button" class="layout-opt" data-layout-opt="celular" aria-pressed="false">📱 Celular<small>botões grandes e afastados</small></button>
+              <button type="button" class="layout-opt" data-layout-opt="pc" aria-pressed="false">💻 PC<small>tela larga, mouse e teclas</small></button>
+            </div>
+            <p id="layoutHint">Automático: o jogo reconhece se é celular ou PC. Os botões ficam nas bordas, sem cobrir o jogo.</p>
+          </div>
           <div class="q-toggles">
             <button type="button" class="q-toggle" data-toggle="sound" aria-pressed="true">🔊 Sons do jogo<small>ligado</small></button>
             <button type="button" class="q-toggle" data-toggle="music" aria-pressed="true">🎵 Música épica medieval<small>ligada</small></button>
@@ -2715,6 +2983,14 @@
         <span id="menuMusicVolLabel">80%</span>
       </label>
     </div>
+    <div class="menu-layout" aria-label="Formato da tela: celular, PC ou automático">
+      <b>📱💻 Formato da tela</b>
+      <div class="layout-opts" role="group" aria-label="Formato da tela">
+        <button type="button" class="layout-opt" data-layout-opt="auto" aria-pressed="true">Automático<small>o jogo escolhe</small></button>
+        <button type="button" class="layout-opt" data-layout-opt="celular" aria-pressed="false">📱 Celular<small>botões grandes</small></button>
+        <button type="button" class="layout-opt" data-layout-opt="pc" aria-pressed="false">💻 PC<small>mouse e teclas</small></button>
+      </div>
+    </div>
     <button type="button" class="util-btn" id="btnQuests">Missões<small>pedidos dos aldeões</small></button>
     <button type="button" class="util-btn" id="btnPotionHp">Poção de vida<small id="potionHpCount">você tem 2</small></button>
     <button type="button" class="util-btn" id="btnPotionMp">Poção de magia<small id="potionMpCount">você tem 1</small></button>
@@ -2741,6 +3017,7 @@
     <button type="button" id="btnFlyDown" aria-label="Descer voando (segure)">▼ Descer</button>
   </div>
 
+  <div class="pc-keys" id="pcKeys" aria-hidden="true">⌨ <b>WASD</b> andar · <b>Shift</b> correr · arrastar o <b>mouse</b> gira a câmera · <b>roda</b> zoom · <b>1–0</b> poderes · <b>J/K/L</b> ataque · <b>E</b> falar · <b>H</b> minimizar</div>
   <div class="skillbar" aria-label="Barra de vida, mana, poções e poderes 1 a 10 da classe">
     <div class="mu-vitals">
       <div class="mu-vital hp"><span class="mu-vital-label">HP</span>
@@ -2803,7 +3080,7 @@
     } catch (e) { /* sem dados do aparelho: começa em Alta e adapta */ }
   })();
   var QUALITY_KEY = "valfendaQualidadeV1";
-  var qualitySettings = { mode: "auto", music: true, musicVol: 80, big: false, vibrate: true, fps: false, aim: true, pickup: true, focus: true, uiScale: 100, camDist: 100, iconsHidden: false, infoMinMap: false, infoMinQuest: false, soundFixV: 0 };
+  var qualitySettings = { mode: "auto", music: true, musicVol: 80, big: false, vibrate: true, fps: false, aim: true, pickup: true, focus: true, uiScale: 100, camDist: 100, iconsHidden: false, infoMinMap: false, infoMinQuest: false, layout: "auto", soundFixV: 0 };
   try {
     var savedQ = JSON.parse(window.localStorage.getItem(QUALITY_KEY) || "null");
     if (savedQ) for (var qk in qualitySettings) if (qk in savedQ) qualitySettings[qk] = savedQ[qk];
@@ -2843,11 +3120,71 @@
     return Math.max(0.45, Math.min(1.75, defaultZoom() * 100 / camDistPct));
   }
   applyUiScale();
+
+  /* ===== FORMATO DA TELA: Celular / PC / Automático =====
+     Automático reconhece o aparelho (toque + tela estreita = celular;
+     tela larga com mouse = PC). Manual fixa o formato escolhido.
+     Só muda a organização dos botões nas bordas: HP/Mana/Poder,
+     − Info, 1 toque = alvo e 2 toques = falar continuam iguais. */
+  var layoutPref = ["auto", "celular", "pc"].indexOf(qualitySettings.layout) >= 0
+    ? qualitySettings.layout : "auto";
+  var layoutAtual = "";
+  function detectarLayout() {
+    var w = window.innerWidth || 0, h = window.innerHeight || 0;
+    var coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    var touch = (navigator.maxTouchPoints || 0) > 0;
+    if (w <= 900) return "celular";
+    if (coarse && touch && Math.min(w, h) <= 820) return "celular";
+    return "pc";
+  }
+  function aplicarLayout(avisar) {
+    var novo = layoutPref === "auto" ? detectarLayout() : layoutPref;
+    var mudou = novo !== layoutAtual;
+    layoutAtual = novo;
+    if (document.body) {
+      document.body.dataset.layout = novo;
+      document.body.dataset.layoutPref = layoutPref;
+      document.body.classList.toggle("layout-celular", novo === "celular");
+      document.body.classList.toggle("layout-pc", novo === "pc");
+    }
+    if (novo === "pc" && typeof input !== "undefined" && input) {
+      input.joyX = 0; input.joyY = 0; /* sem joystick no PC: nada anda sozinho */
+    }
+    if (mudou && typeof lastFitKey !== "undefined") { lastFitKey = ""; fitCanvas(); }
+    if (avisar && typeof announce === "function")
+      announce(novo === "pc" ? "💻 FORMATO PC" : "📱 FORMATO CELULAR",
+        novo === "pc"
+          ? "Tela larga, sem joystick: WASD anda, mouse gira a câmera, 1–0 poderes."
+          : "Botões grandes e afastados nos cantos, sem cobrir o jogo.", 2.4);
+    refreshLayoutUI();
+    return novo;
+  }
+  function refreshLayoutUI() {
+    document.querySelectorAll("[data-layout-opt]").forEach(function (b) {
+      b.setAttribute("aria-pressed",
+        b.getAttribute("data-layout-opt") === layoutPref ? "true" : "false");
+    });
+    var hint = document.getElementById("layoutHint");
+    if (hint) hint.textContent =
+      layoutPref === "auto"
+        ? "Automático: agora está em formato " + (layoutAtual === "pc" ? "PC 💻" : "Celular 📱") +
+          " (o jogo reconheceu o aparelho). Os botões ficam nas bordas, sem cobrir o jogo."
+        : layoutPref === "pc"
+          ? "Formato PC fixo: tela larga, mouse e teclas (WASD, 1–0, J/K/L). Sem joystick."
+          : "Formato Celular fixo: botões grandes e afastados nos cantos, centro da tela livre.";
+  }
+  aplicarLayout(false);
+  var layoutResizeTimer = 0;
+  window.addEventListener("resize", function () {
+    if (layoutPref !== "auto") return;
+    clearTimeout(layoutResizeTimer);
+    layoutResizeTimer = setTimeout(function () { aplicarLayout(false); }, 140);
+  });
   var GFX_TIERS = { low: 0, medium: 1, high: 2, ultra: 3, advanced: 4 };
   var GFX_NAMES = ["Baixa", "Média", "Alta", "Ultra", "Avançado"];
   function gfxScale() { return gfxTier >= 4 ? 1.65 : gfxTier === 3 ? 1.35 : gfxTier === 2 ? 1 : gfxTier === 1 ? 0.65 : 0.4; }
   function saveQualitySettings() {
-    qualitySettings = { mode: gfxMode, music: musicOn, musicVol: musicVol, big: bigButtons, vibrate: vibrateOn, fps: showFps, aim: aimAssistOn, pickup: autoPickupOn, focus: combatFocusOn, uiScale: uiScalePct, camDist: camDistPct, iconsHidden: hudMinimized, infoMinMap: infoMinMap, infoMinQuest: infoMinQuest, soundFixV: 3 };
+    qualitySettings = { mode: gfxMode, music: musicOn, musicVol: musicVol, big: bigButtons, vibrate: vibrateOn, fps: showFps, aim: aimAssistOn, pickup: autoPickupOn, focus: combatFocusOn, uiScale: uiScalePct, camDist: camDistPct, iconsHidden: hudMinimized, infoMinMap: infoMinMap, infoMinQuest: infoMinQuest, layout: layoutPref, soundFixV: 3 };
     try { window.localStorage.setItem(QUALITY_KEY, JSON.stringify(qualitySettings)); } catch (e) {}
   }
   function applyGfxTier(tier) {
@@ -2907,6 +3244,7 @@
       " · desenho " + gfxWorkEma.toFixed(1) + " ms" +
       (gfxTier >= 2 && dynResScale < 0.99 ? " · resolução adaptativa " + Math.round(dynResScale * 100) + "%" : "") +
       " · salvamento automático ligado ✓";
+    refreshLayoutUI();
     var badge = document.getElementById("fpsBadge");
     if (badge) { badge.hidden = !showFps; badge.textContent = currentFps() + " FPS · " + GFX_NAMES[gfxTier]; }
   }
@@ -15518,6 +15856,17 @@
       ensureAudio(); sfx.ui();
       if (vibrateOn && navigator.vibrate) navigator.vibrate(10);
       applyQualityMode(btn.getAttribute("data-q"), true);
+    });
+  });
+
+  document.querySelectorAll("[data-layout-opt]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      ensureAudio(); sfx.ui();
+      if (vibrateOn && navigator.vibrate) navigator.vibrate(10);
+      layoutPref = btn.getAttribute("data-layout-opt");
+      aplicarLayout(true);
+      saveQualitySettings();
+      refreshQualityUI();
     });
   });
   document.querySelectorAll("[data-toggle]").forEach(function (btn) {
