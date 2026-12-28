@@ -62,6 +62,22 @@ outros jogadores no mesmo mundo. Ele já traz:
   **HP, Mana e a barra de Poder** (controles de jogar continuam).
   **+ Info** mostra tudo. Minimapa e missão também minimizam sozinhos
   pelos botões **− Mapa** / **− Missão**. A escolha fica salva no aparelho.
+- **Formato da tela — Celular / PC / Automático**: em **MENU → 📱💻
+  Formato da tela** (ou MENU → ⚙ Qualidade) o player escolhe
+  **Automático** (o jogo reconhece o aparelho: toque/tela estreita =
+  celular, tela larga com mouse = PC, e reajusta ao girar/redimensionar),
+  **📱 Celular** ou **💻 PC** fixo; a escolha fica salva no aparelho.
+  Nos dois formatos os botões ficam **só nas bordas/cantos, sem cobrir
+  o personagem nem o centro do jogo**. Celular: joystick e ataque
+  grandes e afastados nos cantos de baixo, poderes 1–10 em 2 fileiras
+  de 5 em pé (1 fileira deitado), MENU/− Info/minimapa na lateral
+  direita, montaria e chat 💬 no vão entre os polegares. PC: tela
+  larga **sem joystick nem botões de ataque** — **WASD** anda, **Shift**
+  corre, arrastar o **mouse** gira a câmera, **roda do mouse** dá zoom,
+  **1–0** poderes, **J/K/L** ataque, **E** falar, **H** minimizar, com
+  dica de teclas no canto e painéis mais largos. HP/Mana, barra de
+  Poder, **− Info** e **1 toque/clique = alvo, 2 = falar/abrir**
+  continuam iguais nos dois formatos.
 - **Ícone na tela inicial / instalar app**: a arte do convite (elfo x orc
   com o título VALFENDA) virou o ícone do jogo — favicon, ícone do iPhone
   (`apple-touch-icon`) e ícones 192/512 + maskable do manifest PWA
