@@ -69,8 +69,15 @@
     border: 1px solid rgba(232,182,76,.45);
     box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 4px rgba(0,0,0,.25), inset 0 0 80px rgba(0,0,0,.35);
     background: #10202a;
-    touch-action: none;
+    /* touch-action:none aqui travava o login no celular: ele vale para
+       todos os filhos (menu, login, painéis) e impedia rolar a tela
+       inicial e mexer nos campos. Só o canvas do jogo usa none. */
+    touch-action: auto;
   }
+  canvas#game, #game3d { touch-action: none; }
+  .overlay, .menu-scroll, .panel { touch-action: pan-y; }
+  .login-card { position: relative; z-index: 3; }
+  .login-card input, .login-card button { touch-action: manipulation; }
   #game3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
   canvas#game { position: relative; z-index: 1; display: block; width: 100%; height: 100%; filter: saturate(1.07) contrast(1.05) brightness(1.01); }
   body.gfx-low canvas#game { filter: none; }
@@ -1077,6 +1084,14 @@
     .login-how { min-height: 40px; }
     .appearance-preview canvas { width: 126px; height: 150px; }
   }
+  /* celular em pé/baixo: título e texto curtos para o login caber na
+     tela (sem precisar rolar com o teclado aberto) */
+  @media (max-width: 640px) and (max-height: 820px) {
+    .menu-scroll { padding-top: 6px; gap: 5px; }
+    #menuOverlay h1 { font-size: 32px; }
+    #menuOverlay .menu-tag { display: none; }
+    .login-card { margin-top: 2px; }
+  }
 
   /* ================= MMORPG clássico: interface escura, dourada e de pedra ================= */
   canvas#game { filter: saturate(1.12) contrast(1.16) brightness(.95); }
@@ -1441,6 +1456,8 @@
   body.big-buttons .skill-btn{ min-height:78px; }
   body.big-buttons .mu-potion{ width:70px; min-height:78px; }
   #loadingOverlay{
+    /* só visual: nunca pode comer o toque do login atrás dele */
+    pointer-events:none;
     position:absolute; inset:0; z-index:40; display:flex; flex-direction:column;
     align-items:center; justify-content:flex-end; text-align:center; overflow:hidden;
     padding:24px 18px calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -2420,6 +2437,79 @@
           <p class="online-note">🌐 <b>Online com outros jogadores:</b> entre com login e senha para ver quem está no mundo, conversar no chat e salvar seu progresso na conta. Para convidar amigos, compartilhe este link: <b>valfenda-servidor.onrender.com</b></p>
           <button type="button" class="login-how" id="loginHowBtn">Como jogar</button>
         </section>
+        <script>
+        /* Login rápido: funciona assim que a tela aparece, sem esperar o
+           script gigante do jogo carregar no celular. Quando o jogo
+           termina de carregar ele assume (window.__valfendaLoginReady)
+           e este script não faz mais nada. */
+        (function () {
+          var mode = "login";
+          function $(id) { return document.getElementById(id); }
+          function msg(t, ok) { var el = $("loginMsg"); if (el) { el.textContent = t || ""; el.className = "login-msg" + (ok ? " ok" : ""); } }
+          function setMode(m) {
+            mode = m;
+            $("tabLogin").setAttribute("aria-pressed", m === "login" ? "true" : "false");
+            $("tabRegister").setAttribute("aria-pressed", m === "register" ? "true" : "false");
+            $("loginTitle").textContent = m === "login" ? "Entrar no jogo" : "Criar sua conta";
+            $("loginSubmit").innerHTML = m === "login" ? "\u25b6&nbsp; ENTRAR" : "\u2726&nbsp; CRIAR CONTA E ENTRAR";
+            msg("");
+          }
+          $("tabLogin").addEventListener("click", function () { if (!window.__valfendaLoginReady) setMode("login"); });
+          $("tabRegister").addEventListener("click", function () { if (!window.__valfendaLoginReady) setMode("register"); });
+          $("pwToggle").addEventListener("click", function () {
+            if (window.__valfendaLoginReady) return;
+            var p = $("loginPass"), show = p.type === "password";
+            p.type = show ? "text" : "password";
+            this.textContent = show ? "Esconder" : "Mostrar";
+            p.focus();
+          });
+          ["loginUser", "loginPass"].forEach(function (id) {
+            $(id).addEventListener("focus", function () {
+              var el = this;
+              setTimeout(function () { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 250);
+            });
+          });
+          $("loginForm").addEventListener("submit", function (ev) {
+            if (window.__valfendaLoginReady) return; /* o jogo assume daqui */
+            ev.preventDefault();
+            var login = String($("loginUser").value || "").trim().toLowerCase().replace(/\s+/g, "");
+            if (!/^[a-z0-9_.-]{3,24}$/.test(login)) { msg("Login precisa de 3 a 24 letras, números, ponto, hífen ou _ (sem espaços)."); return; }
+            var pass = String($("loginPass").value || "");
+            if (pass.length < 4) { msg("Digite sua senha (mínimo 4 letras ou números)."); return; }
+            var btn = $("loginSubmit");
+            btn.disabled = true; btn.textContent = "\ud83c\udf10 Conectando ao servidor\u2026";
+            msg("Conectando ao servidor Valfenda\u2026 (se ele estava dormindo, pode demorar ~1 minuto)", true);
+            fetch(mode === "register" ? "/api/register" : "/api/login", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ login: login, password: pass })
+            }).then(function (r) {
+              return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
+            }).then(function (res) {
+              if (!res.ok || !res.data.token) {
+                var erro = res.data.erro || "Não consegui entrar. Confira login e senha e tente de novo.";
+                btn.disabled = false; setMode(mode); msg(erro); return;
+              }
+              try {
+                sessionStorage.setItem("valfendaOnlineToken", res.data.token);
+                sessionStorage.setItem("valfendaOnlineLogin", login);
+                sessionStorage.setItem("valfendaOnlineRole", res.data.role || "player");
+                sessionStorage.setItem("valfendaLoginFallback", "1");
+              } catch (e) {}
+              msg("Conectado! Preparando seu personagem\u2026", true);
+              location.reload(); /* o jogo retoma a sessão e entra direto */
+            }).catch(function () {
+              btn.disabled = false; setMode(mode);
+              msg("Servidor não respondeu agora. Espere um pouco e toque em ENTRAR de novo.");
+            });
+          });
+          /* rede de segurança: a arte de carregamento nunca fica por cima
+             do login se algo atrasar no aparelho */
+          setTimeout(function () {
+            var ov = document.getElementById("loadingOverlay");
+            if (ov && !window.__valfendaLoginReady) { ov.style.pointerEvents = "none"; ov.classList.add("done"); ov.hidden = true; }
+          }, 6000);
+        })();
+        </script>
         <div class="account-chip" id="accountChip">
           <span>Conectado como <span class="who" id="accountWho">herói</span></span>
           <span id="accountMeta"></span>
@@ -3258,6 +3348,10 @@
     return 1.34;
   }
   function fitCanvas() {
+    /* teclado do celular aberto (login): o dvh muda e redesenhar o
+       canvas a cada passo travava a tela; ajusta quando fechar */
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) return;
     var rect = stageEl.getBoundingClientRect();
     var rw = Math.max(300, rect.width), rh = Math.max(300, rect.height);
     // Em telas grandes limita a largura lógica (personagem maior); no celular usa o tamanho real.
@@ -3513,7 +3607,11 @@
   }
   /* primeiro toque/clique/tecla em QUALQUER tela liga o som; depois de
      vivo, toque nenhum mexe no áudio (joystick não gera churn) */
-  function unlockAudio() {
+  function unlockAudio(ev) {
+    /* toque em campo de login/texto: só abre o teclado, sem churn de
+       áudio competindo com o foco no celular */
+    var t = ev && ev.target;
+    if (t && t.closest && t.closest("input, textarea, select")) return;
     audioUnlocked = true;
     if (audioLive && audioCtx && audioCtx.state === "running") return;
     claimPlaybackSession();
@@ -5475,7 +5573,7 @@
     if (lab) lab.textContent = label || "Preparando o mundo…";
     ov.hidden = false;
     ov.classList.remove("done");
-    ov.style.pointerEvents = block ? "auto" : "none"; // viagem: visual, nunca trava o jogo atrás
+    ov.style.pointerEvents = "none"; // sempre visual: nunca trava login/jogo atrás (block ignorado)
     var t0 = performance.now(), dur = ms || 750;
     clearInterval(loadingTimer);
     loadingTimer = setInterval(function () {
@@ -5485,6 +5583,7 @@
       if (pct) pct.textContent = shown + "%";
       if (t >= 1) {
         clearInterval(loadingTimer);
+        ov.style.pointerEvents = "none";
         ov.classList.add("done");
         setTimeout(function () { ov.hidden = true; }, 480);
       }
@@ -5883,7 +5982,7 @@
   }
   async function submitLoginForm(ev) {
     if (ev) ev.preventDefault();
-    ensureAudio();
+    try { ensureAudio(); } catch (e) { /* som nunca pode travar o login */ }
     var login = normalizeLogin(document.getElementById("loginUser").value);
     if (!validLogin(login)) {
       loginMessage("Login precisa de 3 a 24 letras, números, ponto, hífen ou _ (sem espaços).");
@@ -5898,11 +5997,17 @@
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "🌐 Conectando ao servidor…"; }
     loginMessage("Conectando ao servidor Valfenda… (se ele estava dormindo, pode demorar ~1 minuto)", true);
     try {
-      var resp = await fetch(authMode === "register" ? "/api/register" : "/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login: login, password: pass })
-      });
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var ctrlTimer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 80000) : null;
+      var resp;
+      try {
+        resp = await fetch(authMode === "register" ? "/api/register" : "/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ login: login, password: pass }),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } finally { if (ctrlTimer) clearTimeout(ctrlTimer); }
       var data = await resp.json().catch(function () { return {}; });
       if (!resp.ok || !data.token) {
         loginMessage(data.erro || "Não consegui entrar. Confira login e senha e tente de novo.");
@@ -16037,9 +16142,47 @@
   });
 
   /* login, contas e Administrador: botões */
+  window.__valfendaLoginReady = true; /* o script inicial do login pode descansar */
   document.getElementById("tabLogin").addEventListener("click", function () { ensureAudio(); sfx.ui(); setAuthMode("login"); });
   document.getElementById("tabRegister").addEventListener("click", function () { ensureAudio(); sfx.ui(); setAuthMode("register"); });
   document.getElementById("loginForm").addEventListener("submit", submitLoginForm);
+  /* Se o player entrou pelo login rápido (antes deste script gigante
+     terminar de carregar no celular), retoma a sessão e entra direto. */
+  (function resumeFallbackLogin() {
+    var token = "", login = "", role = "player";
+    try {
+      if (sessionStorage.getItem("valfendaLoginFallback") !== "1") return;
+      sessionStorage.removeItem("valfendaLoginFallback");
+      token = sessionStorage.getItem("valfendaOnlineToken") || "";
+      login = sessionStorage.getItem("valfendaOnlineLogin") || "";
+      role = sessionStorage.getItem("valfendaOnlineRole") || "player";
+    } catch (e) { return; }
+    if (!token || !login) return;
+    loginMessage("Conectado! Preparando seu personagem…", true);
+    fetch("/api/save", { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (data) {
+        var admin = role === "admin";
+        var store = loadAccounts();
+        if (admin) {
+          if (!store.adminAccount) store.adminAccount = { createdAt: Date.now() };
+          if (data.save && (data.saveUpdatedAt || 0) > (store.adminSaveUpdatedAt || 0)) {
+            store.adminSave = data.save; store.adminSaveUpdatedAt = data.saveUpdatedAt || 0;
+          }
+        } else {
+          var rec = store.accounts[login] || { login: login, banned: false, createdAt: Date.now(), save: null };
+          if (data.save && (data.saveUpdatedAt || 0) > (rec.updatedAt || 0)) {
+            rec.save = data.save; rec.updatedAt = data.saveUpdatedAt || 0;
+          }
+          store.accounts[login] = rec;
+        }
+        storeAccounts();
+        afterLogin(login, admin);
+        onlineConnect(token, login, role);
+        loginMessage(admin ? "👑 Conectado como Administrador no servidor." : "🌐 Conectado ao servidor Valfenda.", true);
+      });
+  })();
   document.getElementById("loginHowBtn").addEventListener("click", function () {
     ensureAudio(); startAmbient(); sfx.ui();
     document.getElementById("howPanel").hidden = false;
@@ -16198,7 +16341,7 @@
     if (ev.target === this) this.hidden = true;
   });
   /* música da tela inicial: começa no primeiro toque (regra do navegador) */
-  menuOverlay.addEventListener("pointerdown", function () { ensureAudio(); startAmbient(); });
+  menuOverlay.addEventListener("pointerdown", function (ev) { if (ev.target && ev.target.closest && ev.target.closest("input, textarea, select")) return; ensureAudio(); startAmbient(); });
   /* partículas douradas flutuando na tela inicial */
   (function () {
     var fx = document.getElementById("menuFx"), fctx = fx.getContext("2d");
