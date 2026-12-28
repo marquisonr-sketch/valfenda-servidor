@@ -86,6 +86,12 @@ outros jogadores no mesmo mundo. Ele já traz:
   navegador e em **Instalar app** ou **Adicionar à tela inicial** — fica o
   ícone do Valfenda igual a um aplicativo. Se já tinha um atalho antigo sem
   a arte, apague ele e adicione de novo para pegar o ícone novo.
+- **Login rápido sem travar (celular)**: a tela de login responde assim
+  que aparece, sem esperar o jogo inteiro carregar — abas Entrar/Criar
+  conta, mostrar senha e o botão ENTRAR já funcionam, e se entrar antes
+  do carregamento terminar, o jogo retoma a sessão e entra direto. A
+  arte de carregamento é só visual (nunca come o toque), a tela inicial
+  rola normalmente e o teclado não trava o jogo ao abrir.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
