@@ -99,8 +99,10 @@ outros jogadores no mesmo mundo. Ele já traz:
   rolar para achar os botões.
 - **Montarias de 10 em 10 levels (30 → 100)**: escada de montarias
   épicas que liberam pelo level e compram na loja da cidade do grau,
-  ficando na coleção para escolher em MENU → Aventura → Montarias ou no
-  Inventário: **Nv 30 Tigre Branco Real** (bem detalhado: pelagem branca
+  ficando na coleção para escolher em **MENU → 🐎 Montarias** (botão
+  direto no topo do MENU; a escada inteira aparece em qualquer level,
+  também no Inventário → Montarias e Pets e logo no começo da loja
+  da cidade, depois das poções): **Nv 30 Tigre Branco Real** (bem detalhado: pelagem branca
   com listras pretas, juba, olhos azuis e sela azul-real), **Nv 40
   Unicórnio Selado** (sela roxa ornamentada em ouro), **Nv 50 Grifo
   Imperial** dourado (voa), **Nv 60 Pégaso Celeste** (voa), **Nv 70
