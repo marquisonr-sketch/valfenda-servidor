@@ -392,7 +392,12 @@ function handleMessage(socket, client, msg) {
     const alcance = poder === 'special' || armaDistancia ? 820 : 460;
     const cidades = [[480,380],[480,1280],[3000,1280],[4120,380],[5520,380],[5520,1280]];
     const naCidade = (q) => cidades.some(([cx,cy]) => Math.abs(q.x-cx) < 350 && Math.abs(q.y-cy) < 305);
-    if (dist > alcance || naCidade(client.player) || naCidade(alvo.player)) {
+    // Cidade Arena (coliseu nas Cachoeiras): PvP só com players, liberado
+    // dentro do anel — não é cidade segura e nenhum mob entra lá.
+    const ARENA = { x: 4200, y: 2200, r: 310 };
+    const naArena = (q) => Math.hypot(q.x - ARENA.x, q.y - ARENA.y) < ARENA.r;
+    const arenaDuelo = naArena(client.player) && naArena(alvo.player);
+    if (dist > alcance || (!arenaDuelo && (naCidade(client.player) || naCidade(alvo.player)))) {
       return wsSend(socket, { tipo: 'pvp-recusado', motivo: dist > alcance ? 'longe' : 'cidade-segura' });
     }
     const teto = 12 + (client.player.level || 1) * 4 + (poder === 'heavy' ? 30 : poder === 'special' ? 55 : 0);
@@ -403,7 +408,11 @@ function handleMessage(socket, client, msg) {
       client.player.pvpKills = (client.player.pvpKills || 0) + 1;
       alvo.player.pvpDeaths = (alvo.player.pvpDeaths || 0) + 1;
       alvo.player.hp = alvo.player.maxHp || 100;
-      alvo.player.x = 480; alvo.player.y = 490; // renasce em Aurora
+      if (naArena(alvo.player)) {
+        alvo.player.x = 4200; alvo.player.y = 2478; // caiu na arena: renasce no portão sul dela
+      } else {
+        alvo.player.x = 480; alvo.player.y = 490; // renasce em Aurora
+      }
       accounts[client.login].player = { ...client.player };
       accounts[alvo.login].player = { ...alvo.player };
       saveAccounts();

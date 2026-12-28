@@ -97,6 +97,29 @@ outros jogadores no mesmo mundo. Ele já traz:
   **Entrar / Criar conta grátis** e o botão **▶ ENTRAR** são clicáveis
   no celular e no PC, e o login cabe na primeira tela sem precisar
   rolar para achar os botões.
+- **Montarias de 10 em 10 levels (30 → 100)**: escada de montarias
+  épicas que liberam pelo level e compram na loja da cidade do grau,
+  ficando na coleção para escolher em MENU → Aventura → Montarias ou no
+  Inventário: **Nv 30 Tigre Branco Real** (bem detalhado: pelagem branca
+  com listras pretas, juba, olhos azuis e sela azul-real), **Nv 40
+  Unicórnio Selado** (sela roxa ornamentada em ouro), **Nv 50 Grifo
+  Imperial** dourado (voa), **Nv 60 Pégaso Celeste** (voa), **Nv 70
+  Fênix Real** de penas de fogo (voa), **Nv 80 Dragão Esmeralda**,
+  **Nv 90 Dragão Celestial** e **Nv 100 Dragão Lendário** voador como
+  já estava. Cada degrau é mais rápido, dá mais CP, voa mais alto
+  (os voadores) e tem aura e sela próprias no 2D e no 3D. Ao subir
+  para 30/40/50/60/70/80/90/100 o jogo avisa a montaria liberada.
+- **Cidade Arena · Coliseu de Valfenda**: cidade arena tipo coliseu nas
+  Cachoeiras (arquibancada, pilares, bandeiras e tochas) para **PvP só
+  com players de verdade — nenhum mob entra no anel** (mob que chegar
+  perto acalma e sai; áreas de caça que caíam dentro foram movidas).
+  Dentro dela o PvP entre players é liberado com target (1 toque no
+  player pega o alvo 🎯, ataque só no alvo; o servidor valida), quem
+  cair renasce no portão sul da arena e a vitória conta pontos,
+  ranking e a missão do coliseu. Tem **NPC de teletransporte próprio**
+  (Glória · Teletransporte) dentro da arena para chegar e sair — o
+  destino também aparece no Guardião do Portal de cada cidade, no
+  Mapa e em MENU → Aventura → Cidade Arena.
 - **Progresso na conta**: o save sobe para o servidor e continua em outro
   aparelho com o mesmo login (sujeito ao limite do plano grátis abaixo).
 - `public/cliente-online.js` — conexão, reconexão, presença e sincronização.
