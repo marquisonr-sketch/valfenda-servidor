@@ -3112,6 +3112,7 @@
   </div>
 
   <div class="utility" aria-label="Ações da aventura">
+    <button type="button" class="util-btn" id="btnMounts">🐎 Montarias<small>Tigre Branco Nv 30 · escada 30–100</small></button>
     <button type="button" class="util-btn" id="btnInventory">Inventário<small>itens</small></button>
     <button type="button" class="util-btn" id="btnSkills">Skills<small>escolher</small></button>
     <button type="button" class="util-btn" id="btnUltimate">Poder especial<small id="ultimateHint">energia 0%</small></button>
@@ -5342,6 +5343,10 @@
     return Object.keys(MOUNT_DEFS).filter(function (k) { return MOUNT_DEFS[k].ladder; })
       .sort(function (a, b) { return MOUNT_DEFS[a].level - MOUNT_DEFS[b].level; });
   }
+  function mountCityName(md) {
+    var c = CITIES.filter(function (cc) { return cc.tier >= md.tier; })[0];
+    return c ? c.name : "Capital do Reino";
+  }
   function ladderMountForLevel(lv) {
     var ks = mountLadder();
     for (var i = 0; i < ks.length; i++) if (MOUNT_DEFS[ks[i]].level === lv) return ks[i];
@@ -5632,7 +5637,7 @@
       ultimateEnergy >= 100 ? "PODER ESPECIAL PRONTO!" : "PODER ESPECIAL · " + Math.floor(ultimateEnergy) + "%";
     renderSkillBar();
     document.getElementById("mountHint").textContent = !mountType
-      ? "na cidade"
+      ? "ver escada 30–100"
       : (mounted ? (flying ? "voando · descer" : "montado · descer")
                  : mountDef().short.replace(" lendário", "") + " · montar");
     refreshFlyControls();
@@ -11593,8 +11598,8 @@
             var lm = MOUNT_DEFS[ladderKey];
             setTimeout(function () {
               announce("🐎 NOVA MONTARIA LIBERADA!",
-                lm.name + " — compre na loja da cidade por " + lm.price.toLocaleString("pt-BR") +
-                " moedas e escolha em MENU → Aventura → Montarias. " + (lm.fly ? "Ela VOA!" : "Ela corre muito!"), 3.6);
+                lm.name + " — compre por " + lm.price.toLocaleString("pt-BR") +
+                " moedas na loja de " + mountCityName(lm) + " e escolha em MENU → 🐎 Montarias. " + (lm.fly ? "Ela VOA!" : "Ela corre muito!"), 3.6);
               burst(player.x, player.y - 44, lm.glow || "#fdba74", 52, 340);
               sfx.level(); sfx.pickup();
             }, 5600);
@@ -12207,16 +12212,20 @@
     if (invTab === "tudo" || invTab === "montarias") {
       var mountCells = [];
       Object.keys(MOUNT_DEFS).forEach(function (mk) {
-        if (!ownedMounts[mk]) return;
-        var md = MOUNT_DEFS[mk];
+        var md0 = MOUNT_DEFS[mk];
+        if (!ownedMounts[mk] && !md0.ladder) return; /* escada 30-100 sempre visível, mesmo sem ter */
+        var md = md0, hasMount = !!ownedMounts[mk];
         mountCells.push({
-          icon: "mount", color: md.glow || "#fdba74", name: md.name, qty: 1,
+          icon: "mount", color: md.glow || "#fdba74", name: md.name, qty: hasMount ? 1 : 0, notOwned: !hasMount, locked: !hasMount && player.level < md.level,
           rarity: md.ladder >= 90 ? "r4" : "r3", level: md.level,
           band: (md.ladder ? "Nv " + md.ladder + " · " : "") + (md.fly ? "Voadora" : "Terrestre"), bandColor: md.glow || (md.fly ? "#7dd3fc" : "#fdba74"),
-          meta: md.desc + "<br>" + (md.fly ? "Voa · ▲ Subir / ▼ Descer" : "Terrestre") + " · CP +" + md.cp,
-          status: mountType === mk ? (mounted ? "✓ Montado · tocar p/ descer" : "✓ Escolhida · tocar p/ montar") : "Toque para escolher",
+          meta: md.desc + "<br>" + (md.fly ? "Voa · ▲ Subir / ▼ Descer" : "Terrestre") + " · CP +" + md.cp +
+            (hasMount ? "" : "<br>Loja de " + mountCityName(md) + " · " + md.price.toLocaleString("pt-BR") + " moedas"),
+          status: !hasMount ? (player.level >= md.level ? "🔓 Liberada · comprar na loja de " + mountCityName(md) : "🔒 Level " + md.level + " (faltam " + (md.level - player.level) + ") · toque p/ ver a escada")
+            : mountType === mk ? (mounted ? "✓ Montado · tocar p/ descer" : "✓ Escolhida · tocar p/ montar") : "Toque para escolher",
           equipped: mountType === mk,
           action: function () {
+            if (!ownedMounts[mk]) { state = "fight"; openAdventure("montarias"); return; }
             if (mountType !== mk) { mountType = mk; mounted = false; flying = false; flyTargetAlt = 0; }
             state = "fight"; toggleMount(); openInventory();
           }
@@ -12234,7 +12243,7 @@
         });
       });
       if (mountCells.length)
-        sections.push({ title: "Montarias e Pets", note: "seus companheiros de viagem", cells: mountCells });
+        sections.push({ title: "Montarias e Pets", note: "escada 30–100 sempre visível · Tigre Branco Nv 30", cells: mountCells });
       else if (invTab === "montarias")
         sections.push({ title: "Montarias e Pets", note: "compre nas lojas das cidades", cells: [
           { icon: "mount", color: "#fdba74", name: "Nenhuma montaria ainda", qty: 0, rarity: "r0", notOwned: true,
@@ -13499,7 +13508,7 @@
         locked: city.tier < md.tier || levelLocked,
         lockText: levelLocked ? "Precisa de level " + md.level + " (você está no " + player.level + ")"
           : mk === "dragon100" ? "Exclusivo da Capital do Reino"
-          : "Só em cidade mais avançada",
+          : "Comprar na loja de " + mountCityName(md),
         owned: !!ownedMounts[mk], equipped: mountType === mk,
         buy: function () {
           giveMount(mk);
@@ -13835,12 +13844,12 @@
     var ai = equippedArmorItem(), wi = equippedWeaponItem(), wg = equippedWingItem();
     document.getElementById("shopSub").innerHTML =
       "<b>" + city.name + "</b> — " + city.desc + " Especialidade: <b>" + city.specialty + "</b>.<br>" +
-      "<b>Poções de HP e Mana logo no começo</b> (pequena, média e grande) e muitas opções: <b>armaduras, arcos, espadas, machados, cajados e asas</b> dos levels 1 ao 100 · Você tem <span class=\"coins\">" + coins + " moedas</span>" +
+      "<b>Poções logo no começo e 🐎 Montarias logo depois</b> — escada de 10 em 10: <b>Tigre Branco Nv 30, Unicórnio Selado Nv 40</b> até o Dragão Lendário Nv 100. E muitas opções: <b>armaduras, arcos, espadas, machados, cajados e asas</b> dos levels 1 ao 100 · Você tem <span class=\"coins\">" + coins + " moedas</span>" +
       " · Seu level: <b>" + player.level + "</b> · CP <b>" + combatPower() + "</b><br>" +
       "Equipado: <b>" + (ai ? ai.name : "sem armadura") + "</b> · <b>" + (wi ? wi.name : "arma comum") + "</b> · <b>" + (wg ? wg.name : "sem asas") + "</b>";
     var grid = document.getElementById("shopGrid");
     grid.innerHTML = "";
-    var catOrder = { "Poções de HP e Mana": 0, "Armaduras": 1, "Armas": 2, "Asas": 3, "Pedras de Refino": 4, "Montarias": 5, "Pets": 6 };
+    var catOrder = { "Poções de HP e Mana": 0, "Montarias": 1, "Armaduras": 2, "Armas": 3, "Asas": 4, "Pedras de Refino": 5, "Pets": 6 };
     var lastCat = null;
     shopItems(city).sort(function (a, b) {
       return (catOrder[a.cat] - catOrder[b.cat]) || ((a.level || 0) - (b.level || 0)) || (a.price - b.price);
@@ -13851,6 +13860,7 @@
         head.className = "shop-cat-head";
         head.textContent = item.cat + (item.cat === "Poções de HP e Mana"
           ? " 🧪 — pequena +70 · média +160 · grande +320"
+          : item.cat === "Montarias" ? " 🐎 — escada de 10 em 10: Tigre Branco (30), Unicórnio Selado (40) até Dragão Lendário (100)"
           : item.cat === "Armaduras" || item.cat === "Armas" || item.cat === "Asas"
           ? " — em ordem de level (1 a 100)" : "");
         grid.appendChild(head);
@@ -14761,13 +14771,41 @@
   }
   function renderAdventure(section) {
     document.getElementById("adventureTitle").textContent =
-      section === "casa" ? "Minha Casa" : section === "guilda" ? "Guilda e Ranking" : section === "pet" ? "Meu Pet" : section === "novidades" ? "Novidades 5D" : section === "melhorias" ? "⭐ Melhorias" : section === "missao-rapida" ? "⚡ Missão rápida" : section === "troca" ? "🤝 Troca com jogadores" : "Aventura";
+      section === "montarias" ? "🐎 Montarias 30–100" : section === "casa" ? "Minha Casa" : section === "guilda" ? "Guilda e Ranking" : section === "pet" ? "Meu Pet" : section === "novidades" ? "Novidades 5D" : section === "melhorias" ? "⭐ Melhorias" : section === "missao-rapida" ? "⚡ Missão rápida" : section === "troca" ? "🤝 Troca com jogadores" : "Aventura";
     document.getElementById("adventureSub").innerHTML =
       "<b>" + escHtml(player.name) + "</b> · Level " + player.level + " · CP <b>" + combatPower() + "</b> · <span class=\"coins\">" + coins + " moedas</span>" +
       (guildName ? " · Guilda <b>" + escHtml(guildName) + "</b>" : "") +
       "<br>Clima agora: <b>" + weatherLabel() + "</b>" + (dungeon ? " · Dentro da <b>" + dungeon.name + "</b>" : "") +
       (eventBoss && !eventBoss.dead ? " · <b>O Titã do Evento está no mapa!</b>" : " · Próximo evento em ~" + Math.max(0, Math.ceil(eventTimer)) + "s");
     var html = "";
+    /* MONTARIAS (coleção) */
+    html += '<div class="adv-section" id="adv-montarias"><h3>🐎 Montarias — escada de 10 em 10 (Nv 30 ao 100)</h3><p>' +
+      "<b>Tigre Branco no level 30, Unicórnio Selado no 40</b>, Grifo Imperial 50, Pégaso 60, Fênix 70, Dragão Esmeralda 80, Dragão Celestial 90 e Dragão Lendário 100. Elas aparecem aqui <b>em qualquer level</b> — quando liberar, compre na loja da cidade indicada em cada uma.<br>" +
+      (mountType ? "Escolhida: <b>" + mountNameOf() + "</b>" + (mountDef().fly ? " — voa sem gastar mana! Segure <b>▲ Subir / ▼ Descer</b> na tela para controlar a altitude." : ".")
+                 : "Compre montarias nas lojas das cidades. As voadoras (grifo, pégaso, dragões) voam sem gastar mana!") +
+      "<br>Na coleção: <b>" + Object.keys(ownedMounts).length + " de " + Object.keys(MOUNT_DEFS).length + "</b> montarias. " +
+      "<br><b>Escada de 10 em 10 levels:</b> " + mountLadder().map(function (lk) {
+        var ld = MOUNT_DEFS[lk];
+        return (ownedMounts[lk] ? "✅" : (player.level >= ld.level ? "🔓" : "🔒")) + " Nv " + ld.level + " " + ld.short;
+      }).join(" → ") + "." +
+      (function () {
+        var nk = nextLadderMount();
+        if (!nk) return " Você completou a escada inteira! 👑";
+        var nd = MOUNT_DEFS[nk];
+        return player.level >= nd.level
+          ? " Próxima: <b>" + nd.name + "</b> já liberada — compre na loja de " + mountCityName(nd) + " por " + nd.price.toLocaleString("pt-BR") + " moedas."
+          : " Próxima: <b>" + nd.name + "</b> no level " + nd.level + " (faltam " + (nd.level - player.level) + ").";
+      })() +
+      '</p><div class="adv-actions">';
+    Object.keys(MOUNT_DEFS).forEach(function (mk) {
+      var md = MOUNT_DEFS[mk];
+      if (mountType === mk) html += '<button type="button" class="adv-btn" disabled>' + md.name + ' ✓ escolhida</button>';
+      else if (ownedMounts[mk]) html += '<button type="button" class="adv-btn" data-act="choose-mount" data-arg="' + mk + '">Escolher ' + md.name + '</button>';
+      else html += '<button type="button" class="adv-btn secondary" disabled>' + (md.ladder ? (player.level >= md.level ? "🔓 " : "🔒 ") : "") + md.name + (mk === "dragon" ? " (dome no mundo)"
+        : player.level >= md.level ? " · liberada · " + md.price.toLocaleString("pt-BR") + " moedas na loja de " + mountCityName(md)
+        : " · level " + md.level + " (faltam " + (md.level - player.level) + ") · " + md.price.toLocaleString("pt-BR") + " moedas · loja de " + mountCityName(md)) + '</button>';
+    });
+    html += "</div></div>";
     /* APARÊNCIA */
     html += '<div class="adv-section" id="adv-aparencia"><h3>Aparência do herói</h3><p>' +
       (charSex === "male" ? "Herói <b>masculino</b> · barba <b>" + beardName() + "</b> · " : "Heroína <b>feminina</b> · ") +
@@ -14782,33 +14820,6 @@
       '<button type="button" class="adv-btn" data-act="app-skin">Tom de pele</button>' +
       '<button type="button" class="adv-btn" data-act="app-cape">Cor da capa</button>' +
       "</div></div>";
-    /* MONTARIAS (coleção) */
-    html += '<div class="adv-section" id="adv-montarias"><h3>Montarias</h3><p>' +
-      (mountType ? "Escolhida: <b>" + mountNameOf() + "</b>" + (mountDef().fly ? " — voa sem gastar mana! Segure <b>▲ Subir / ▼ Descer</b> na tela para controlar a altitude." : ".")
-                 : "Compre montarias nas lojas das cidades. As voadoras (grifo, pégaso, dragões) voam sem gastar mana!") +
-      "<br>Na coleção: <b>" + Object.keys(ownedMounts).length + " de " + Object.keys(MOUNT_DEFS).length + "</b> montarias. " +
-      "<br><b>Escada de 10 em 10 levels:</b> " + mountLadder().map(function (lk) {
-        var ld = MOUNT_DEFS[lk];
-        return (ownedMounts[lk] ? "✅" : (player.level >= ld.level ? "🔓" : "🔒")) + " Nv " + ld.level + " " + ld.short;
-      }).join(" → ") + "." +
-      (function () {
-        var nk = nextLadderMount();
-        if (!nk) return " Você completou a escada inteira! 👑";
-        var nd = MOUNT_DEFS[nk];
-        return player.level >= nd.level
-          ? " Próxima: <b>" + nd.name + "</b> já liberada — compre na loja da cidade por " + nd.price.toLocaleString("pt-BR") + " moedas."
-          : " Próxima: <b>" + nd.name + "</b> no level " + nd.level + " (faltam " + (nd.level - player.level) + ").";
-      })() +
-      '</p><div class="adv-actions">';
-    Object.keys(MOUNT_DEFS).forEach(function (mk) {
-      var md = MOUNT_DEFS[mk];
-      if (mountType === mk) html += '<button type="button" class="adv-btn" disabled>' + md.name + ' ✓ escolhida</button>';
-      else if (ownedMounts[mk]) html += '<button type="button" class="adv-btn" data-act="choose-mount" data-arg="' + mk + '">Escolher ' + md.name + '</button>';
-      else html += '<button type="button" class="adv-btn secondary" disabled>' + md.name + (mk === "dragon" ? " (dome no mundo)"
-        : player.level >= md.level ? " · liberada · " + md.price.toLocaleString("pt-BR") + " moedas na loja"
-        : " · level " + md.level + " (faltam " + (md.level - player.level) + ") · " + md.price.toLocaleString("pt-BR") + " moedas") + '</button>';
-    });
-    html += "</div></div>";
     /* PET */
     html += '<div class="adv-section" id="adv-pet"><h3>Coleção de pets</h3><p>' +
       (petType ? "Pet escolhido: <b>" + petStageName() + "</b> · Nível " + petLevel + "/20 · XP " + Math.floor(petXp) + "/" + (40 + petLevel * 22) +
@@ -15646,7 +15657,8 @@
     ensureAudio();
     if (state !== "fight" || !player || player.dead) return;
     if (!mountType) {
-      floater(player.x, player.y - 64, "Compre uma montaria na cidade! Escada de 10 em 10: Tigre Branco no 30, Unicórnio Selado no 40... até o Dragão Lendário no 100!", "#ffe9a8", true);
+      floater(player.x, player.y - 64, "Escada de montarias: Tigre Branco no 30, Unicórnio Selado no 40... até o Dragão Lendário no 100!", "#ffe9a8", true);
+      openAdventure("montarias");
       return;
     }
     if (mounted && isFlyingMount() && flyAlt > 0.42) {
@@ -16230,6 +16242,7 @@
     b.addEventListener("pointercancel", release);
     b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   });
+  document.getElementById("btnMounts").addEventListener("click", function () { openAdventure("montarias"); });
   document.getElementById("btnPet").addEventListener("click", function () { openAdventure("pet"); });
   document.getElementById("btnAdventure").addEventListener("click", function () { openAdventure("refino"); });
   document.getElementById("btnHouse").addEventListener("click", function () { openAdventure("casa"); });
