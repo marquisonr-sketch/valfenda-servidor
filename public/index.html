@@ -6159,9 +6159,13 @@
       var isTarget = onlineTargetLogin === login;
       var naParty = isOnlinePartyMember(login);
       ctx.save(); ctx.textAlign = "center";
-      ctx.globalAlpha = isTarget ? 0.5 : 0.32;
-      circ(pp.x, pp.y + 16, isTarget ? 34 + Math.sin(time * 7) * 3 : 26, isTarget ? "#ef4444" : naParty ? "#22c55e" : (j.role === "admin" ? "#facc15" : "#38bdf8"));
-      ctx.globalAlpha = 1;
+      /* ADM: sem círculo dourado embaixo — o fogo dourado fica ao
+         redor do corpo; só target/party mantêm marcador no chão */
+      if (isTarget || naParty || j.role !== "admin") {
+        ctx.globalAlpha = isTarget ? 0.5 : 0.32;
+        circ(pp.x, pp.y + 16, isTarget ? 34 + Math.sin(time * 7) * 3 : 26, isTarget ? "#ef4444" : naParty ? "#22c55e" : "#38bdf8");
+        ctx.globalAlpha = 1;
+      }
       if (isTarget) {
         /* moldura do target: cantos vermelhos/dourados ao redor do personagem */
         ctx.strokeStyle = "#f87171"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
@@ -20747,13 +20751,11 @@
   }
 
 
-  /* Brilho de herói do Administrador (referência: heroína de armadura
-     clara/dourada reluzindo, duas espadas longas brilhantes, faíscas e
-     raios de luz ao redor do corpo). Duas camadas: atrás, o halo
-     dourado/branco, a coluna de luz, os raios girando, os feixes das
-     duas espadas e a aura de fogo amarelo no chão; na frente, só
-     faíscas e reflexos varrendo a armadura, sem cobrir o rosto.
-     Tudo determinístico (sem sorteio por quadro) e leve no celular. */
+  /* Fogo dourado do Administrador AO REDOR do corpo inteiro — não
+     embaixo, sem anel/poça de luz no chão. Línguas de chama douradas
+     envolvem cabeça, ombros, tronco e pernas dos lados, tremulando;
+     atrás vai a chama cheia e na frente só línguas laterais leves e
+     faíscas, sem cobrir o rosto. Determinístico e leve no celular. */
   function drawAdminAura(x, y, sc, front) {
     /* quem chama decide: o próprio ADM (isAdmin) ou o ADM online
        visto por outro player (role === "admin" vindo do servidor) */
@@ -20777,6 +20779,23 @@
       ctx.stroke();
       ctx.restore();
     }
+    /* uma língua de chama: base larga, ponta fina tremulando */
+    function flameTongue(bx, by, dx, dy, len, wid, color, alpha, sway) {
+      var mag = Math.sqrt(dx * dx + dy * dy) || 1;
+      dx /= mag; dy /= mag;
+      var px = -dy, py = dx;
+      var tipX = bx + dx * len + px * sway, tipY = by + dy * len + py * sway;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(bx + px * wid, by + py * wid);
+      ctx.quadraticCurveTo(bx + dx * len * 0.42 + px * wid * 0.78,
+        by + dy * len * 0.42 + py * wid * 0.78, tipX, tipY);
+      ctx.quadraticCurveTo(bx + dx * len * 0.48 - px * wid * 0.78,
+        by + dy * len * 0.48 - py * wid * 0.78, bx - px * wid, by - py * wid);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
@@ -20790,8 +20809,8 @@
       pillar.addColorStop(1, "rgba(255,217,119,0)");
       ctx.fillStyle = pillar;
       ctx.beginPath();
-      ctx.moveTo(-19, -112); ctx.lineTo(19, -112);
-      ctx.lineTo(40, 50); ctx.lineTo(-40, 50);
+      ctx.moveTo(-17, -108); ctx.lineTo(17, -108);
+      ctx.lineTo(36, 38); ctx.lineTo(-36, 38);
       ctx.closePath(); ctx.fill();
       /* halo heroico dourado/branco bem intenso ao redor do corpo */
       var glow = ctx.createRadialGradient(0, -18, 6, 0, -18, 98);
@@ -20815,51 +20834,24 @@
         ctx.lineTo(-px * 3.4, -18 - py * 3.4);
         ctx.closePath(); ctx.fill();
       }
-      /* feixes das duas espadas longas brilhantes, apontando para
-         baixo e para fora como na imagem de referência */
-      [-1, 1].forEach(function (side) {
-        var hx = side * 23, hy = 0;
-        var tx = side * (72 + 3 * Math.sin(time * 3.4 + side)), ty = 54;
-        [[9.5, "rgba(250,204,21,0.26)"], [4.6, "rgba(255,233,168,0.55)"],
-         [1.9, "rgba(255,255,255,0.95)"]].forEach(function (layer) {
-          ctx.strokeStyle = layer[1]; ctx.lineWidth = layer[0];
-          ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
-        });
-        heroStar(tx, ty, 5.5 + 2.4 * pulse, 0.55 + 0.4 * pulse);
-        heroStar(hx, hy, 4 + 1.8 * pulse, 0.5 + 0.4 * pulse);
-      });
-      /* aura de fogo amarelo do admin no chão: brilho, anéis e chamas */
-      var fire = ctx.createRadialGradient(0, 46, 4, 0, 46, 58);
-      fire.addColorStop(0, "rgba(254,240,138,0.5)");
-      fire.addColorStop(0.6, "rgba(250,204,21,0.26)");
-      fire.addColorStop(1, "rgba(249,115,22,0)");
-      ctx.fillStyle = fire;
-      ctx.beginPath(); ctx.ellipse(0, 46, 58, 19, 0, 0, Math.PI * 2); ctx.fill();
-      for (var fi = 0; fi < 10; fi++) {
-        var fa = fi * (Math.PI * 2 / 10) + time * 0.7;
-        var fx = Math.cos(fa) * 46, fy = 46 + Math.sin(fa) * 13;
-        var fh = 11 + 6 * (0.5 + 0.5 * Math.sin(time * 7 + fi * 2.1));
-        ctx.fillStyle = "rgba(249,115,22,0.42)";
-        ctx.beginPath();
-        ctx.moveTo(fx - 4.4, fy);
-        ctx.quadraticCurveTo(fx - 1.5, fy - fh * 0.6, fx + Math.sin(time * 6 + fi) * 2.2, fy - fh);
-        ctx.quadraticCurveTo(fx + 1.8, fy - fh * 0.55, fx + 4.4, fy);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = "rgba(254,240,138,0.75)";
-        ctx.beginPath();
-        ctx.moveTo(fx - 2.1, fy);
-        ctx.quadraticCurveTo(fx, fy - fh * 0.55, fx + 2.1, fy);
-        ctx.closePath(); ctx.fill();
+      /* FOGO DOURADO AO REDOR do ADM: línguas de chama em volta do
+         corpo inteiro (topo, ombros, laterais e pernas), apontando
+         para fora e para cima e tremulando. O setor de baixo-centro é
+         pulado de propósito: nada de fogo/anel embaixo, no chão. */
+      var flameN = gfxTier >= 4 ? 28 : gfxTier >= 2 ? 24 : gfxTier === 1 ? 18 : 14;
+      for (var fi = 0; fi < flameN; fi++) {
+        var fa = -Math.PI / 2 + fi * (Math.PI * 2 / flameN);
+        if (Math.abs(fa - Math.PI / 2) < 0.46) continue;
+        var fbx = Math.cos(fa) * 41, fby = -16 + Math.sin(fa) * 68;
+        var flick = 0.8 + 0.26 * Math.sin(time * 7.5 + fi * 2.39) +
+          0.1 * Math.sin(time * 13.1 + fi * 1.37);
+        var flen = (32 + (fi % 4) * 6) * flick;
+        var fdx = Math.cos(fa) * 0.82, fdy = Math.sin(fa) * 0.5 - 0.78;
+        var fsway = Math.sin(time * 6.2 + fi * 1.91) * 4.2;
+        flameTongue(fbx, fby, fdx, fdy, flen, 10.5, "rgba(249,115,22,0.44)", 1, fsway);
+        flameTongue(fbx, fby, fdx, fdy, flen * 0.78, 7, "rgba(250,204,21,0.56)", 1, fsway * 0.8);
+        flameTongue(fbx, fby, fdx, fdy, flen * 0.52, 3.8, "rgba(255,247,214,0.82)", 1, fsway * 0.6);
       }
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3.4;
-      for (var r = 0; r < 2; r++) {
-        var a0 = time * (2 + r * 0.8) + r * 2.2;
-        ctx.beginPath();
-        ctx.ellipse(0, 45, 50 - r * 8, 15 - r * 2.6, 0, a0, a0 + 3.8);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
       /* faíscas douradas subindo ao redor do corpo */
       var sparks = gfxTier >= 4 ? 38 : gfxTier >= 2 ? 26 : gfxTier === 1 ? 16 : 9;
       for (var si = 0; si < sparks; si++) {
@@ -20887,9 +20879,23 @@
       ctx.fillStyle = sheen;
       ctx.fillRect(-34, -52, 68, 96);
       ctx.restore();
-      /* faíscas estreladas piscando na armadura e nas pontas das espadas */
-      var glints = [[-27, -35], [27, -35], [0, -19], [-17, 7], [17, 7],
-                    [-71, 52], [71, 52], [0, -71]];
+      /* línguas de chama leves na frente, só nas laterais do corpo */
+      var frontN = gfxTier >= 2 ? 12 : 8;
+      for (var ffi = 0; ffi < frontN; ffi++) {
+        var fside = ffi % 2 ? 1 : -1;
+        var ffy = -66 + Math.floor(ffi / 2) * 19;
+        var ffbx = fside * (38 + (ffi % 3) * 4);
+        var fflen = (23 + (ffi % 3) * 5) *
+          (0.82 + 0.24 * Math.sin(time * 8.3 + ffi * 2.17));
+        var ffsway = Math.sin(time * 7.1 + ffi * 1.73) * 3.2;
+        flameTongue(ffbx, ffy, fside * 0.55, -0.85, fflen, 6.4,
+          "rgba(249,115,22,0.34)", 1, ffsway);
+        flameTongue(ffbx, ffy, fside * 0.55, -0.85, fflen * 0.68, 3.6,
+          "rgba(253,224,71,0.5)", 1, ffsway * 0.8);
+      }
+      /* faíscas estreladas piscando ao redor do corpo */
+      var glints = [[-34, -58], [34, -58], [-42, -18], [42, -18],
+                    [-36, 22], [36, 22], [0, -82], [-24, -76], [24, -76]];
       for (var gi = 0; gi < glints.length; gi++) {
         var tw = Math.pow(Math.max(0, Math.sin(time * 3.1 + gi * 1.73)), 3);
         heroStar(glints[gi][0], glints[gi][1], 2.6 + 5.2 * tw, tw);
@@ -21333,8 +21339,10 @@
       ctx.beginPath(); ctx.arc(0, 46 + bob, shRx, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    /* anel de aura no chão (jogador e chefes), discreto */
-    if ((f.isPlayer || isBoss) && !f.dead && !flash) {
+    /* anel de aura no chão (jogador e chefes), discreto — o ADM não:
+       o fogo dourado dele fica ao redor do corpo, não embaixo */
+    if ((f.isPlayer || isBoss) && !f.dead && !flash &&
+        !(f === player && typeof isAdmin !== "undefined" && isAdmin)) {
       ctx.save();
       ctx.globalAlpha = 0.4 + 0.14 * Math.sin(time * 3.4);
       var auraTier = f.isPlayer ? weaponTierForLevel(f.level || (player ? player.level : 1)) : null;
@@ -28452,12 +28460,14 @@
     G3.actors.set(f, model);
     return model;
   }
-  /* Brilho dourado de herói do ADM em 3D: corona dourada ao redor do
-     corpo, anéis de luz no chão, halo sobre a cabeça, raios subindo e
-     faíscas orbitando — preso ao modelo, então acompanha andar, virar,
-     montar e voar. Vale para o próprio ADM e para o ADM online visto
-     pelos outros players (role vem do servidor). Leve: poucos objetos
-     aditivos, sem sombra, sem cobrir o personagem nem a tela. */
+  /* Fogo dourado do ADM em 3D AO REDOR do corpo inteiro — não
+     embaixo: sem anéis no chão e sem halo separado. Línguas de chama
+     douradas envolvem o ADM da cabeça às pernas, tremulando, com
+     corona alta ao redor do tronco e faíscas orbitando o corpo.
+     Preso ao modelo, acompanha andar, virar, montar (fica no corpo
+     do cavaleiro, não desce para a montaria) e voar. Vale para o
+     próprio ADM e para o ADM online visto pelos outros players
+     (role vem do servidor). Leve: cones aditivos sem sombra. */
   function g3AdminHeroAura() {
     var grp = new THREE.Group();
     grp.name = "adminHeroAura";
@@ -28466,60 +28476,57 @@
         transparent: true, opacity: opacity, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     }
-    function addPart(mesh, y) {
-      mesh.position.y = y; mesh.castShadow = false; mesh.receiveShadow = false;
-      mesh.renderOrder = 8; mesh.userData.dynamic = true; grp.add(mesh);
-      return mesh;
+    /* corona alta e estreita ao redor do corpo + núcleo quente */
+    var corona = g3Glow("#ffbe3c", 2.5, 0.42);
+    corona.position.y = 1.22; corona.scale.set(2.35, 3.65, 1); grp.add(corona);
+    var core = g3Glow("#fff3c4", 1.6, 0.4);
+    core.position.y = 1.22; core.scale.set(1.5, 2.75, 1); grp.add(core);
+    /* línguas de chama ao redor do corpo, em alturas alternadas */
+    var flames = new THREE.Group(); flames.name = "adminGoldenFlames"; grp.add(flames);
+    var flameGeo = new THREE.ConeGeometry(1, 1, 7);
+    var flameMats = [basicMat("#f97316", 0.36), basicMat("#facc15", 0.46),
+      basicMat("#fff7d6", 0.52)];
+    var flameN = gfxTier >= 2 ? 30 : 20;
+    for (var fi = 0; fi < flameN; fi++) {
+      var fa = fi * 2.39996; /* ângulo dourado: espalha sem fileiras */
+      var level = fi % 4;
+      var fr = 0.56 + (fi % 3) * 0.1;
+      var fh = 0.72 + (fi % 4) * 0.16;
+      var fw = 0.15 + (fi % 3) * 0.035;
+      var flame = new THREE.Mesh(flameGeo, flameMats[fi % 3]);
+      flame.position.set(Math.cos(fa) * fr, 0.42 + level * 0.47, Math.sin(fa) * fr);
+      flame.scale.set(fw, fh, fw);
+      /* ponta para cima e levemente para fora do corpo */
+      flame.rotation.z = -Math.cos(fa) * 0.34;
+      flame.rotation.x = Math.sin(fa) * 0.34;
+      flame.castShadow = false; flame.receiveShadow = false;
+      flame.renderOrder = 8; flame.userData.dynamic = true;
+      flame.userData.flame = { phase: fi * 1.91, h: fh, w: fw,
+        rz: flame.rotation.z, rx: flame.rotation.x };
+      flames.add(flame);
     }
-    /* corona: brilho dourado grande + núcleo branco quente */
-    var corona = g3Glow("#ffd977", 3.15, 0.48); corona.position.y = 1.18; grp.add(corona);
-    var core = g3Glow("#fff7d6", 1.85, 0.46); core.position.y = 1.18; grp.add(core);
-    /* anéis de luz no chão girando em sentidos opostos */
-    var ring1 = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.07, 8, 44),
-      basicMat("#facc15", 0.85)), 0.09);
-    ring1.rotation.x = Math.PI / 2;
-    var ring2 = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 8, 40),
-      basicMat("#fff3c4", 0.8)), 0.16);
-    ring2.rotation.x = Math.PI / 2;
-    /* halo de herói sobre a cabeça, levemente inclinado */
-    var halo = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 8, 36),
-      basicMat("#ffe9a8", 0.95)), 2.28);
-    halo.rotation.x = Math.PI / 2.35;
-    /* raios dourados subindo ao redor do corpo */
-    var rays = new THREE.Group(); rays.name = "adminHeroRays"; grp.add(rays);
-    var rayMat = basicMat("#ffd977", 0.34);
-    for (var ri = 0; ri < 10; ri++) {
-      var ra = ri * Math.PI * 2 / 10;
-      var ray = new THREE.Mesh(new THREE.ConeGeometry(0.1, 1.5, 5), rayMat);
-      ray.position.set(Math.cos(ra) * 0.82, 0.85, Math.sin(ra) * 0.82);
-      ray.rotation.z = -Math.cos(ra) * 0.32;
-      ray.rotation.x = Math.sin(ra) * 0.32;
-      ray.castShadow = false; ray.receiveShadow = false;
-      ray.renderOrder = 8; ray.userData.dynamic = true;
-      rays.add(ray);
-    }
-    /* faíscas douradas orbitando e subindo */
-    var sparkN = gfxTier >= 2 ? 40 : 24;
+    /* faíscas douradas orbitando o corpo, da perna à cabeça */
+    var sparkN = gfxTier >= 2 ? 42 : 26;
     var sparkPos = new Float32Array(sparkN * 3);
     for (var si = 0; si < sparkN; si++) {
-      var sa = si * 2.39996, sr = 0.5 + (si % 7) * 0.09;
+      var sa = si * 2.39996, sr = 0.58 + (si % 7) * 0.07;
       sparkPos[si * 3] = Math.cos(sa) * sr;
-      sparkPos[si * 3 + 1] = (si * 0.618 % 1) * 2.5;
+      sparkPos[si * 3 + 1] = 0.18 + (si * 0.618 % 1) * 2.3;
       sparkPos[si * 3 + 2] = Math.sin(sa) * sr;
     }
     var sparkGeo = new THREE.BufferGeometry();
     sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
     var sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-      size: 0.17, map: g3GlowTexture(), color: new THREE.Color("#ffe9a8"),
+      size: 0.16, map: g3GlowTexture(), color: new THREE.Color("#ffe9a8"),
       transparent: true, opacity: 0.95, depthWrite: false,
       blending: THREE.AdditiveBlending }));
     sparks.name = "adminHeroSparks"; sparks.frustumCulled = false;
     sparks.renderOrder = 9; grp.add(sparks);
-    /* luz dourada própria: ilumina o ADM e o chão ao redor */
-    var light = new THREE.PointLight(new THREE.Color("#ffd977"), 7, 8.5, 1.8);
-    light.position.y = 1.5; grp.add(light);
-    grp.userData = { corona: corona, core: core, ring1: ring1, ring2: ring2,
-      halo: halo, rays: rays, sparks: sparks, light: light };
+    /* luz dourada própria ao redor do corpo */
+    var light = new THREE.PointLight(new THREE.Color("#ffb43c"), 7, 8.5, 1.8);
+    light.position.y = 1.3; grp.add(light);
+    grp.userData = { corona: corona, core: core, flames: flames,
+      sparks: sparks, light: light };
     return grp;
   }
   function g3SyncAdminHeroAura(f, model, seatY, groupScale) {
@@ -28532,24 +28539,27 @@
     var aura = model.adminAura, u = aura.userData;
     aura.visible = adminHero && model.group.visible;
     if (!aura.visible) return;
-    /* montado: o anel desce até os pés da montaria, corona fica no herói */
-    aura.position.y = seatY > 0 ? -seatY / Math.max(0.2, groupScale || 1) : 0;
+    /* fogo sempre ao redor do corpo do ADM: montado, NÃO desce para
+       os pés da montaria (seatY/groupScale ficam sem uso aqui) */
+    aura.position.y = 0;
     var pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
-    var cs = 3.0 + pulse * 0.35;
-    u.corona.scale.set(cs, cs, 1);
-    u.corona.material.opacity = 0.42 + pulse * 0.16;
-    var ks = 1.72 + pulse * 0.26;
-    u.core.scale.set(ks, ks, 1);
-    u.ring1.rotation.z = time * 1.9;
-    u.ring2.rotation.z = -time * 2.7;
-    var rs = 1 + Math.sin(time * 3.1) * 0.05;
-    u.ring1.scale.set(rs, rs, 1);
-    u.halo.rotation.z = time * 1.4;
-    u.halo.position.y = 2.28 + Math.sin(time * 2.2) * 0.06;
-    u.rays.rotation.y = time * 0.85;
-    u.rays.position.y = Math.sin(time * 3.4) * 0.07;
-    u.sparks.rotation.y = -time * 1.25;
-    u.sparks.position.y = (time * 0.32) % 0.55;
+    u.corona.scale.set(2.25 + pulse * 0.28, 3.5 + pulse * 0.34, 1);
+    u.corona.material.opacity = 0.36 + pulse * 0.14;
+    u.core.scale.set(1.42 + pulse * 0.2, 2.62 + pulse * 0.28, 1);
+    u.core.material.opacity = 0.34 + pulse * 0.14;
+    /* chamas tremulando ao redor do corpo */
+    u.flames.rotation.y = time * 0.55;
+    for (var i = 0; i < u.flames.children.length; i++) {
+      var fl = u.flames.children[i], fd = fl.userData.flame;
+      var flick = 0.82 + 0.3 * Math.sin(time * 8.1 + fd.phase) +
+        0.12 * Math.sin(time * 13.7 + fd.phase * 1.7);
+      fl.scale.y = fd.h * flick;
+      fl.scale.x = fl.scale.z = fd.w * (1.12 - flick * 0.16);
+      fl.rotation.z = fd.rz + Math.sin(time * 6.4 + fd.phase) * 0.09;
+      fl.rotation.x = fd.rx + Math.cos(time * 5.7 + fd.phase) * 0.09;
+    }
+    u.sparks.rotation.y = -time * 1.15;
+    u.sparks.position.y = (time * 0.3) % 0.5;
     u.sparks.material.opacity = 0.75 + pulse * 0.25;
     u.light.intensity = 5.5 + pulse * 3;
   }
