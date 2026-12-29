@@ -30,7 +30,7 @@ outros jogadores no mesmo mundo. Ele já traz:
   ganha **75% do XP base do mob** para subir de level junto; membro
   longe não ganha. O servidor valida convite, party cheia, distância,
   teto e ritmo de XP, e **não tem PvP entre companheiros** da mesma
-  party. Companheiros NPC continuam em Mundo Vivo → Grupo, separados.
+  party. Sem recrutar companheiros NPC: party é só com players de verdade (save antigo não traz companheiro de volta).
 - **PvP online só com alvo selecionado (target)**: toque/clique em cima do
   personagem ou do nome de outro player para selecionar o alvo (moldura
   🎯, painel com nome/level/HP; toque no vazio ou no ✕ para limpar).
@@ -66,9 +66,9 @@ outros jogadores no mesmo mundo. Ele já traz:
   batalha anunciada: duelo da arena PvP, guerra de guildas,
   invasão/evento, rival do PvP aberto e chefe final da história.
 - **1 toque = alvo 🎯, 2 toques = falar/abrir** (sem botão "Falar com..."
-  na tela): tocar em cima de NPC, player, mob ou aliado pega o alvo;
+  na tela): tocar em cima de NPC, player ou mob pega o alvo;
   tocar de novo no mesmo abre conversa/loja/buffer/teletransporte, **envia
-  convite de party para o player online**, o grupo do aliado — ou ataca o mob. Longe, o herói anda
+  convite de party para o player online**, ou ataca o mob. Longe, o herói anda
   sozinho até lá e abre ao chegar (joystick cancela). Lojas, portais,
   baús, barcos, casa e pontos de coleta também abrem com 2 toques.
 - **Minimizar todas as informações**: o botão **− Info** (ou tecla **H**)
