@@ -16,6 +16,21 @@ outros jogadores no mesmo mundo. Ele já traz:
   de quem está perto (classe, sexo, cabelo, pele, capa, barba, arma e faixa
   de level), nome/HP, **aviso quando alguém entra/sai**, **botão 💬 de chat
   na tela** (com contador de mensagens) e chat real em MENU → 🌟 Mundo Vivo.
+- **👥 Party com outros players + localizar pelo nome**: ícone **👥 Party**
+  visível na lateral do jogo e como primeiro botão do **MENU** aberto.
+  Nele dá para **buscar o player pelo nome**, ver **onde ele está**
+  (cidade ou área, distância e direção), tocar em **📍 Localizar no mapa**
+  (marcador com nome/level no mapa do mundo) e em **👥 Enviar party**
+  para convidar — ou dar **2 toques** em cima do player no mundo.
+  O convidado recebe o convite na tela com **✅ Aceitar party / Recusar**
+  (vale 60 segundos). Party de até **5 players**, com líder, membros
+  visíveis na tela (nome, level e HP), sair/expulsar (líder) e chat só
+  da party no canal Grupo. **XP compartilhada**: ao matar um mob, quem
+  matou ganha o XP normal e cada membro da party **perto** (até 1200)
+  ganha **75% do XP base do mob** para subir de level junto; membro
+  longe não ganha. O servidor valida convite, party cheia, distância,
+  teto e ritmo de XP, e **não tem PvP entre companheiros** da mesma
+  party. Companheiros NPC continuam em Mundo Vivo → Grupo, separados.
 - **PvP online só com alvo selecionado (target)**: toque/clique em cima do
   personagem ou do nome de outro player para selecionar o alvo (moldura
   🎯, painel com nome/level/HP; toque no vazio ou no ✕ para limpar).
@@ -52,8 +67,8 @@ outros jogadores no mesmo mundo. Ele já traz:
   invasão/evento, rival do PvP aberto e chefe final da história.
 - **1 toque = alvo 🎯, 2 toques = falar/abrir** (sem botão "Falar com..."
   na tela): tocar em cima de NPC, player, mob ou aliado pega o alvo;
-  tocar de novo no mesmo abre conversa/loja/buffer/teletransporte, o chat
-  do player, o grupo do aliado — ou ataca o mob. Longe, o herói anda
+  tocar de novo no mesmo abre conversa/loja/buffer/teletransporte, **envia
+  convite de party para o player online**, o grupo do aliado — ou ataca o mob. Longe, o herói anda
   sozinho até lá e abre ao chegar (joystick cancela). Lojas, portais,
   baús, barcos, casa e pontos de coleta também abrem com 2 toques.
 - **Minimizar todas as informações**: o botão **− Info** (ou tecla **H**)

@@ -253,9 +253,68 @@ function broadcast(obj, except) {
   for (const [socket] of clients) if (socket !== except) wsSend(socket, obj);
 }
 function publicPlayer(c) {
-  const q=c.player; return { login: c.login, role: c.role, name: q.name, class: q.class, hero: q.hero, level: q.level, x: q.x, y: q.y, z: q.z, dirx: q.dirx, diry: q.diry, hp: q.hp, maxHp: q.maxHp, sex: q.sex||'', hairStyle: q.hairStyle||0, hairColor: q.hairColor||'', skin: q.skin||'', cape: q.cape||'', beard: q.beard||'', weapon: q.weapon||'sword', pvpKills: q.pvpKills||0, pvpDeaths: q.pvpDeaths||0 };
+  const q=c.player; return { login: c.login, role: c.role, name: q.name, class: q.class, hero: q.hero, level: q.level, x: q.x, y: q.y, z: q.z, dirx: q.dirx, diry: q.diry, hp: q.hp, maxHp: q.maxHp, sex: q.sex||'', hairStyle: q.hairStyle||0, hairColor: q.hairColor||'', skin: q.skin||'', cape: q.cape||'', beard: q.beard||'', weapon: q.weapon||'sword', pvpKills: q.pvpKills||0, pvpDeaths: q.pvpDeaths||0, partyId: c.partyId || null };
 }
 function playerList() { return [...clients.values()].map(publicPlayer); }
+
+// ---------- Party real com outros players ----------
+// Até 5 players. Convite com aceitar/recusar, membros sincronizados e
+// XP compartilhada: quem matou o mob avisa o servidor, que valida a
+// party, a distância de quem está perto e o teto de XP antes de mandar
+// a parte de cada membro próximo (75% do XP base do mob).
+const PARTY_MAX = 5;
+const PARTY_XP_DIST = 1200; // quem está perto de quem matou ganha XP
+const parties = new Map(); // id -> {id, leader, members:Set<login>}
+let partySeq = 0;
+function clientByLogin(login) {
+  for (const [socket, c] of clients) if (c.login === login) return { socket, client: c };
+  return null;
+}
+function partyOf(client) { return client && client.partyId ? parties.get(client.partyId) || null : null; }
+function partyPayload(party) {
+  if (!party) return null;
+  const membros = [];
+  for (const login of party.members) {
+    const achado = clientByLogin(login);
+    if (achado) membros.push(publicPlayer(achado.client));
+  }
+  return { id: party.id, leader: party.leader, max: PARTY_MAX, membros };
+}
+function sendPartyUpdate(party, extra) {
+  if (!party) return;
+  const payload = partyPayload(party);
+  for (const login of party.members) {
+    const achado = clientByLogin(login);
+    if (achado) wsSend(achado.socket, { tipo: 'party-atualizada', party: payload, ...(extra || {}) });
+  }
+}
+function dissolveParty(party, motivo) {
+  if (!party) return;
+  for (const login of [...party.members]) {
+    const achado = clientByLogin(login);
+    if (achado) {
+      achado.client.partyId = null;
+      wsSend(achado.socket, { tipo: 'party-atualizada', party: null, motivo: motivo || 'party-desfeita' });
+    }
+  }
+  parties.delete(party.id);
+}
+function removeFromParty(client, motivo) {
+  const party = partyOf(client);
+  if (!party) { client.partyId = null; return; }
+  party.members.delete(client.login);
+  client.partyId = null;
+  if (party.members.size <= 1) {
+    // Sobrou 1 (ou ninguém): party acaba e o restante fica solo.
+    dissolveParty(party, motivo || 'party-desfeita');
+    return;
+  }
+  if (party.leader === client.login) party.leader = [...party.members][0];
+  sendPartyUpdate(party, { motivo: motivo || 'membro-saiu', quem: client.login, nome: client.player.name });
+}
+function partyError(socket, motivo, texto) {
+  wsSend(socket, { tipo: 'party-recusada', motivo, texto: texto || '' });
+}
 
 server.on('upgrade', (req, socket) => {
   const url = new URL(req.url, 'http://localhost');
@@ -270,9 +329,9 @@ server.on('upgrade', (req, socket) => {
     if (oldClient.login === login) { wsSend(oldSocket, { tipo: 'chat', de: 'Valfenda', texto: 'Sua conta entrou em outro aparelho.' }); oldSocket.end(); }
   }
   try { socket.setNoDelay(true); } catch { /* ok */ }
-  const client = { login, role: accounts[login].role, lastSeen: Date.now(), player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null };
+  const client = { login, role: accounts[login].role, lastSeen: Date.now(), player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null, partyId: null, partyInvite: null, lastPartyInvite: 0, partyXpTimes: [] };
   clients.set(socket, client);
-  wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList() });
+  wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList(), party: null });
   broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
   broadcast({ tipo: 'chat', de: 'Valfenda', texto: `${client.player.name} entrou no jogo.` }, socket);
 
@@ -311,6 +370,17 @@ server.on('upgrade', (req, socket) => {
     if (!clients.has(socket)) return;
     accounts[login].player = { ...client.player };
     saveAccounts();
+    // Se a mesma conta já entrou em outro aparelho, a party passa para a
+    // conexão nova em vez de desmontar o grupo à toa.
+    const substituto = [...clients.values()].find((c2) => c2 !== client && c2.login === login);
+    if (substituto && client.partyId && !substituto.partyId) {
+      substituto.partyId = client.partyId;
+      client.partyId = null;
+      const party = partyOf(substituto);
+      if (party) sendPartyUpdate(party, { motivo: 'reconectou', quem: login });
+    } else {
+      removeFromParty(client, 'saiu-do-jogo');
+    }
     clients.delete(socket);
     for (const c2 of clients.values()) if (c2.targetLogin === login) c2.targetLogin = null;
     broadcast({ tipo: 'saiu', login, nome: client.player.name });
@@ -349,9 +419,112 @@ function handleMessage(socket, client, msg) {
       if (s2 === socket) continue;
       const perto = Math.abs(c2.player.x - client.player.x) < 2600 &&
                     Math.abs(c2.player.y - client.player.y) < 2600;
-      if (perto || c2.targetLogin === client.login || client.targetLogin === c2.login) {
+      const mesmaParty = client.partyId && c2.partyId === client.partyId;
+      if (perto || mesmaParty || c2.targetLogin === client.login || client.targetLogin === c2.login) {
         wsSend(s2, pacotePos);
       }
+    }
+  } else if (msg.tipo === 'localizar-jogadores') {
+    // Lista pelo nome com onde cada player está (posição atual), para o
+    // painel de party e para os marcadores no mapa do mundo.
+    wsSend(socket, { tipo: 'jogadores-localizacao', jogadores: playerList() });
+  } else if (msg.tipo === 'party-convidar') {
+    const nowInvite = Date.now();
+    if (nowInvite - client.lastPartyInvite < 1500) return partyError(socket, 'aguarde', 'Aguarde um pouquinho para convidar de novo.');
+    client.lastPartyInvite = nowInvite;
+    const alvoLogin = String(msg.alvo || '').toLowerCase();
+    const achado = clientByLogin(alvoLogin);
+    if (!achado || achado.client === client) return partyError(socket, 'alvo-invalido', 'Esse player não está online agora.');
+    const alvo = achado.client;
+    if (client.partyId && alvo.partyId === client.partyId) return partyError(socket, 'ja-na-party', `${alvo.player.name} já está na sua party.`);
+    if (alvo.partyId) return partyError(socket, 'ja-em-party', `${alvo.player.name} já está em outra party.`);
+    if (alvo.partyInvite && alvo.partyInvite.expiresAt > nowInvite) return partyError(socket, 'ja-convidado', `${alvo.player.name} já tem um convite de party pendente.`);
+    const party = partyOf(client);
+    if (party && party.members.size >= PARTY_MAX) return partyError(socket, 'party-cheia', `Party cheia (máximo ${PARTY_MAX} players).`);
+    // A party só nasce quando o convidado aceita: convite recusado ou
+    // expirado não deixa ninguém sozinho numa party de 1.
+    alvo.partyInvite = { from: client.login, partyId: party ? party.id : null, expiresAt: nowInvite + 60000 };
+    wsSend(achado.socket, { tipo: 'party-convite', de: client.login, nome: client.player.name,
+      level: client.player.level || 1,
+      party: party ? partyPayload(party)
+        : { id: null, leader: client.login, max: PARTY_MAX, membros: [publicPlayer(client)] },
+      expiraEm: alvo.partyInvite.expiresAt });
+    wsSend(socket, { tipo: 'party-convite-enviado', alvo: alvo.login, nome: alvo.player.name });
+  } else if (msg.tipo === 'party-responder') {
+    const convite = client.partyInvite;
+    client.partyInvite = null;
+    if (!convite || convite.expiresAt < Date.now()) return partyError(socket, 'convite-expirado', 'Esse convite de party expirou. Peça outro convite.');
+    const party = parties.get(convite.partyId);
+    const quemConvidou = clientByLogin(convite.from);
+    if (!msg.aceitar) {
+      if (quemConvidou) wsSend(quemConvidou.socket, { tipo: 'party-convite-recusado', de: client.login, nome: client.player.name });
+      return wsSend(socket, { tipo: 'party-recusada', motivo: 'voce-recusou', texto: 'Você recusou o convite de party.' });
+    }
+    if (client.partyId) return partyError(socket, 'ja-em-party', 'Você já está em uma party. Saia dela para entrar em outra.');
+    let partyFinal = party;
+    if (!partyFinal) {
+      // Convite de quem estava solo: a party nasce agora, com os dois.
+      if (!quemConvidou) return partyError(socket, 'party-acabou', 'Quem te convidou saiu do jogo.');
+      partyFinal = partyOf(quemConvidou.client);
+      if (!partyFinal) {
+        partyFinal = { id: 'party-' + (++partySeq) + '-' + Date.now().toString(36),
+          leader: quemConvidou.client.login, members: new Set([quemConvidou.client.login]) };
+        parties.set(partyFinal.id, partyFinal);
+        quemConvidou.client.partyId = partyFinal.id;
+      }
+    }
+    if (partyFinal.members.size >= PARTY_MAX) return partyError(socket, 'party-cheia', `Party cheia (máximo ${PARTY_MAX} players).`);
+    partyFinal.members.add(client.login);
+    client.partyId = partyFinal.id;
+    if (client.targetLogin && partyFinal.members.has(client.targetLogin)) client.targetLogin = null;
+    sendPartyUpdate(partyFinal, { motivo: 'membro-entrou', quem: client.login, nome: client.player.name });
+    broadcast({ tipo: 'posicao', jogador: publicPlayer(client) }, socket);
+  } else if (msg.tipo === 'party-sair') {
+    if (!client.partyId) return partyError(socket, 'sem-party', 'Você não está em uma party.');
+    const nome = client.player.name;
+    removeFromParty(client, 'membro-saiu');
+    wsSend(socket, { tipo: 'party-atualizada', party: null, motivo: 'voce-saiu', nome });
+  } else if (msg.tipo === 'party-expulsar') {
+    const party = partyOf(client);
+    if (!party) return partyError(socket, 'sem-party', 'Você não está em uma party.');
+    if (party.leader !== client.login) return partyError(socket, 'so-lider', 'Só o líder da party pode expulsar.');
+    const alvoLogin = String(msg.alvo || '').toLowerCase();
+    if (alvoLogin === client.login || !party.members.has(alvoLogin)) return partyError(socket, 'alvo-invalido', 'Esse player não está na sua party.');
+    const achado = clientByLogin(alvoLogin);
+    if (achado) {
+      removeFromParty(achado.client, 'expulso');
+      wsSend(achado.socket, { tipo: 'party-atualizada', party: null, motivo: 'voce-foi-expulso', nome: client.player.name });
+    } else {
+      party.members.delete(alvoLogin);
+      if (party.members.size <= 1) dissolveParty(party, 'party-desfeita'); else sendPartyUpdate(party, { motivo: 'expulso', quem: alvoLogin });
+    }
+  } else if (msg.tipo === 'party-xp') {
+    // XP compartilhada ao matar mob: o servidor confere party, distância
+    // de quem está perto, posição do mob e teto/ritmo antes de distribuir.
+    const party = partyOf(client);
+    if (!party || party.members.size < 2) return;
+    const agoraXp = Date.now();
+    client.partyXpTimes = (client.partyXpTimes || []).filter((t) => agoraXp - t < 2000);
+    if (client.partyXpTimes.length >= 10) return; // anti-spam de XP falsa
+    const mobLevel = Math.max(1, Math.min(100, Number(msg.mobLevel) || client.player.level || 1));
+    const tetoXp = 120 + mobLevel * 55; // cobre chefão do level sem abrir farm infinito
+    const xpBase = Math.max(0, Math.min(tetoXp, Math.round(Number(msg.xp) || 0)));
+    if (!xpBase) return;
+    const mobX = Number(msg.x), mobY = Number(msg.y);
+    if (isFinite(mobX) && isFinite(mobY) &&
+        Math.hypot(client.player.x - mobX, client.player.y - mobY) > 1100) return;
+    client.partyXpTimes.push(agoraXp);
+    const xpParte = Math.max(1, Math.round(xpBase * 0.75));
+    const mobNome = String(msg.mob || 'mob').slice(0, 40);
+    for (const login of party.members) {
+      if (login === client.login) continue;
+      const achado = clientByLogin(login);
+      if (!achado) continue;
+      const dist = Math.hypot(achado.client.player.x - client.player.x,
+                              achado.client.player.y - client.player.y);
+      if (dist > PARTY_XP_DIST) continue; // longe: não ganha (tem que caçar junto)
+      wsSend(achado.socket, { tipo: 'party-xp', xp: xpParte, xpBase, de: client.login,
+        nome: client.player.name, mob: mobNome, mobLevel });
     }
   } else if (msg.tipo === 'selecionar-alvo') {
     // Target de PvP: só vale o player tocado/selecionado pelo atacante.
@@ -386,6 +559,10 @@ function handleMessage(socket, client, msg) {
     if (!alvo || alvo === client) {
       client.targetLogin = null;
       return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'alvo-invalido' });
+    }
+    if (client.partyId && alvo.partyId === client.partyId) {
+      client.targetLogin = null;
+      return wsSend(socket, { tipo: 'pvp-recusado', motivo: 'mesma-party' });
     }
     const dist = Math.hypot(client.player.x - alvo.player.x, client.player.y - alvo.player.y);
     const armaDistancia = ['bow','staff','scepter'].includes(client.player.weapon);
@@ -442,6 +619,15 @@ function handleMessage(socket, client, msg) {
         for (const [s, c] of clients) if (c.login === alvo && c.role !== 'admin') { wsSend(s, { tipo: 'chat', de: 'Valfenda', texto: 'Você foi expulso pelo Administrador.' }); s.end(); }
         return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: `Expulsando ${alvo}...` });
       }
+    }
+    if (msg.canal === 'party') {
+      const party = partyOf(client);
+      if (!party) return wsSend(socket, { tipo: 'chat', de: '👥 Party', texto: 'Você ainda não está em uma party com players. Toque em 👥 Party e envie um convite!' });
+      for (const login of party.members) {
+        const achado = clientByLogin(login);
+        if (achado) wsSend(achado.socket, { tipo: 'chat', de: client.player.name, login: client.login, role: client.role, texto, canal: 'party' });
+      }
+      return;
     }
     broadcast({ tipo: 'chat', de: client.player.name, login: client.login, role: client.role, texto });
   }
