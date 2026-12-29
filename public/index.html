@@ -6179,7 +6179,12 @@
          quando o 3D está ativo ele aparece como modelo 3D e aqui fica nome/HP */
       if (!(typeof G3 !== "undefined" && G3.ready)) {
         ctx.translate(pp.x, pp.y); ctx.scale(0.92, 0.92);
+        /* ADM visto pelos outros players: mesmo brilho dourado de
+           herói ao redor do corpo (atrás e na frente, sem cobrir) */
+        var admHero = j.role === "admin" && !a.dead;
+        if (admHero) drawAdminAura(0, 0, 1.45, false);
         try { drawCharacter(a, 0, 0); } catch (e) {}
+        if (admHero) drawAdminAura(0, 0, 1.45, true);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
       if (hudMinimized) { ctx.restore(); return; }
@@ -20750,7 +20755,8 @@
      faíscas e reflexos varrendo a armadura, sem cobrir o rosto.
      Tudo determinístico (sem sorteio por quadro) e leve no celular. */
   function drawAdminAura(x, y, sc, front) {
-    if (!isAdmin) return;
+    /* quem chama decide: o próprio ADM (isAdmin) ou o ADM online
+       visto por outro player (role === "admin" vindo do servidor) */
     var pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
     function heroStar(cx, cy, r, alpha) {
       if (alpha <= 0.03 || r <= 0.4) return;
@@ -28446,6 +28452,107 @@
     G3.actors.set(f, model);
     return model;
   }
+  /* Brilho dourado de herói do ADM em 3D: corona dourada ao redor do
+     corpo, anéis de luz no chão, halo sobre a cabeça, raios subindo e
+     faíscas orbitando — preso ao modelo, então acompanha andar, virar,
+     montar e voar. Vale para o próprio ADM e para o ADM online visto
+     pelos outros players (role vem do servidor). Leve: poucos objetos
+     aditivos, sem sombra, sem cobrir o personagem nem a tela. */
+  function g3AdminHeroAura() {
+    var grp = new THREE.Group();
+    grp.name = "adminHeroAura";
+    function basicMat(color, opacity) {
+      return new THREE.MeshBasicMaterial({ color: new THREE.Color(color),
+        transparent: true, opacity: opacity, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    }
+    function addPart(mesh, y) {
+      mesh.position.y = y; mesh.castShadow = false; mesh.receiveShadow = false;
+      mesh.renderOrder = 8; mesh.userData.dynamic = true; grp.add(mesh);
+      return mesh;
+    }
+    /* corona: brilho dourado grande + núcleo branco quente */
+    var corona = g3Glow("#ffd977", 3.15, 0.48); corona.position.y = 1.18; grp.add(corona);
+    var core = g3Glow("#fff7d6", 1.85, 0.46); core.position.y = 1.18; grp.add(core);
+    /* anéis de luz no chão girando em sentidos opostos */
+    var ring1 = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.07, 8, 44),
+      basicMat("#facc15", 0.85)), 0.09);
+    ring1.rotation.x = Math.PI / 2;
+    var ring2 = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 8, 40),
+      basicMat("#fff3c4", 0.8)), 0.16);
+    ring2.rotation.x = Math.PI / 2;
+    /* halo de herói sobre a cabeça, levemente inclinado */
+    var halo = addPart(new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 8, 36),
+      basicMat("#ffe9a8", 0.95)), 2.28);
+    halo.rotation.x = Math.PI / 2.35;
+    /* raios dourados subindo ao redor do corpo */
+    var rays = new THREE.Group(); rays.name = "adminHeroRays"; grp.add(rays);
+    var rayMat = basicMat("#ffd977", 0.34);
+    for (var ri = 0; ri < 10; ri++) {
+      var ra = ri * Math.PI * 2 / 10;
+      var ray = new THREE.Mesh(new THREE.ConeGeometry(0.1, 1.5, 5), rayMat);
+      ray.position.set(Math.cos(ra) * 0.82, 0.85, Math.sin(ra) * 0.82);
+      ray.rotation.z = -Math.cos(ra) * 0.32;
+      ray.rotation.x = Math.sin(ra) * 0.32;
+      ray.castShadow = false; ray.receiveShadow = false;
+      ray.renderOrder = 8; ray.userData.dynamic = true;
+      rays.add(ray);
+    }
+    /* faíscas douradas orbitando e subindo */
+    var sparkN = gfxTier >= 2 ? 40 : 24;
+    var sparkPos = new Float32Array(sparkN * 3);
+    for (var si = 0; si < sparkN; si++) {
+      var sa = si * 2.39996, sr = 0.5 + (si % 7) * 0.09;
+      sparkPos[si * 3] = Math.cos(sa) * sr;
+      sparkPos[si * 3 + 1] = (si * 0.618 % 1) * 2.5;
+      sparkPos[si * 3 + 2] = Math.sin(sa) * sr;
+    }
+    var sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    var sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+      size: 0.17, map: g3GlowTexture(), color: new THREE.Color("#ffe9a8"),
+      transparent: true, opacity: 0.95, depthWrite: false,
+      blending: THREE.AdditiveBlending }));
+    sparks.name = "adminHeroSparks"; sparks.frustumCulled = false;
+    sparks.renderOrder = 9; grp.add(sparks);
+    /* luz dourada própria: ilumina o ADM e o chão ao redor */
+    var light = new THREE.PointLight(new THREE.Color("#ffd977"), 7, 8.5, 1.8);
+    light.position.y = 1.5; grp.add(light);
+    grp.userData = { corona: corona, core: core, ring1: ring1, ring2: ring2,
+      halo: halo, rays: rays, sparks: sparks, light: light };
+    return grp;
+  }
+  function g3SyncAdminHeroAura(f, model, seatY, groupScale) {
+    var adminHero = !f.dead && ((f === player && isAdmin) || f.onlineRole === "admin");
+    if (adminHero && !model.adminAura) {
+      model.adminAura = g3AdminHeroAura();
+      model.group.add(model.adminAura);
+    }
+    if (!model.adminAura) return;
+    var aura = model.adminAura, u = aura.userData;
+    aura.visible = adminHero && model.group.visible;
+    if (!aura.visible) return;
+    /* montado: o anel desce até os pés da montaria, corona fica no herói */
+    aura.position.y = seatY > 0 ? -seatY / Math.max(0.2, groupScale || 1) : 0;
+    var pulse = 0.5 + 0.5 * Math.sin(time * 2.6);
+    var cs = 3.0 + pulse * 0.35;
+    u.corona.scale.set(cs, cs, 1);
+    u.corona.material.opacity = 0.42 + pulse * 0.16;
+    var ks = 1.72 + pulse * 0.26;
+    u.core.scale.set(ks, ks, 1);
+    u.ring1.rotation.z = time * 1.9;
+    u.ring2.rotation.z = -time * 2.7;
+    var rs = 1 + Math.sin(time * 3.1) * 0.05;
+    u.ring1.scale.set(rs, rs, 1);
+    u.halo.rotation.z = time * 1.4;
+    u.halo.position.y = 2.28 + Math.sin(time * 2.2) * 0.06;
+    u.rays.rotation.y = time * 0.85;
+    u.rays.position.y = Math.sin(time * 3.4) * 0.07;
+    u.sparks.rotation.y = -time * 1.25;
+    u.sparks.position.y = (time * 0.32) % 0.55;
+    u.sparks.material.opacity = 0.75 + pulse * 0.25;
+    u.light.intensity = 5.5 + pulse * 3;
+  }
   function g3SyncActor(f, dt) {
     var dist = player ? dist2(player.x, player.y, f.x, f.y) : 0;
     var radius = state === "menu" ? 950 : gfxTier >= 3 ? 1250 : gfxTier >= 2 ? 1050 : gfxTier === 1 ? 900 : 750;
@@ -28478,6 +28585,7 @@
     var baseScale = model.kind === "humanoid" ? scaleBase : scaleBase * (f.type.indexOf("ragon") >= 0 ? 1.25 : 1);
     model.group.scale.setScalar(baseScale);
     if (model.kind === "humanoid") model.group.scale.setScalar(scaleBase * model.height / 1.78);
+    g3SyncAdminHeroAura(f, model, seatY, model.group.scale.y);
     var bob = Math.abs(Math.cos(phase)) * 0.07 * blend + Math.sin(time * 2.1 + (f.homeX || 0) * 0.01) * 0.018 * (1 - blend);
     model.body.position.y = isMounted ? bob * 0.35 : bob;
     model.body.rotation.x = f.dead ? -Math.min(1, f.deathT || 0) * Math.PI / 2.15
