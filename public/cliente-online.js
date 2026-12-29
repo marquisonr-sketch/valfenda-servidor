@@ -8,6 +8,8 @@ window.ValfendaOnline = (() => {
   let reconectarTimer = null, tentativas = 0, fecharDeProposito = false;
   let jogadores = {}, ultimoSaveHash = '', saveTimer = null, naoLidas = 0, chatAberto = false;
   let alvoAtual = null; // login do player selecionado (target de PvP)
+  let partyAtual = null; // {id, leader, max, membros:[jogador]}
+  let conviteParty = null; // {de, nome, level, party, expiraEm}
   let seloChave = '', alvoChave = '', ultimoSaveRaw = '';
 
   function esc(s) {
@@ -140,6 +142,53 @@ window.ValfendaOnline = (() => {
     if (tinha && avisarServidor !== false) enviar({ tipo: 'selecionar-alvo', alvo: '' });
     if (tinha && callbacks.aoSelecionarAlvo) callbacks.aoSelecionarAlvo(null);
   }
+  // Convite de party bem visível na tela, com Aceitar / Recusar.
+  function caixaConviteParty() {
+    if (!document.body) return null;
+    let el = document.getElementById('valfendaPartyConvite');
+    if (el) return el;
+    el = document.createElement('div'); el.id = 'valfendaPartyConvite';
+    el.setAttribute('role', 'alertdialog');
+    el.setAttribute('aria-label', 'Convite para party');
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);z-index:10000;display:none;width:min(92vw,380px);border:2px solid rgba(74,222,128,.95);border-radius:18px;background:rgba(8,26,18,.96);color:#ecfdf5;font:800 15px system-ui,sans-serif;padding:14px;box-shadow:0 14px 36px rgba(0,0,0,.6);text-align:center;line-height:1.35';
+    el.innerHTML = '<div id="valfendaPartyConviteTexto"></div>' +
+      '<div style="display:flex;gap:10px;margin-top:12px">' +
+      '<button id="valfendaPartyAceitar" type="button" style="flex:1;min-height:52px;border:0;border-radius:13px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#052e16;font:900 16px system-ui;cursor:pointer">✅ Aceitar party</button>' +
+      '<button id="valfendaPartyRecusar" type="button" style="flex:1;min-height:52px;border:1.5px solid rgba(255,255,255,.4);border-radius:13px;background:rgba(255,255,255,.1);color:#fff;font:900 16px system-ui;cursor:pointer">Recusar</button></div>';
+    document.body.appendChild(el);
+    el.querySelector('#valfendaPartyAceitar').addEventListener('click', () => responderParty(true));
+    el.querySelector('#valfendaPartyRecusar').addEventListener('click', () => responderParty(false));
+    return el;
+  }
+  function desenharConviteParty() {
+    const el = caixaConviteParty(); if (!el) return;
+    if (!conviteParty) { el.style.display = 'none'; return; }
+    const qtd = conviteParty.party && conviteParty.party.membros ? conviteParty.party.membros.length : 1;
+    el.querySelector('#valfendaPartyConviteTexto').innerHTML =
+      '👥 <b>' + esc(conviteParty.nome || conviteParty.de) + '</b> · Nv ' + (conviteParty.level || 1) +
+      '<br>te convidou para a <b>party</b> (' + qtd + '/5)<br>' +
+      '<small style="color:#bbf7d0">Caçar juntos e ganhar XP compartilhada perto um do outro.</small>';
+    el.style.display = 'block';
+  }
+  function convidarParty(login) {
+    if (!login || login === loginAtual) return false;
+    if (!ws || ws.readyState !== 1) { aviso('Conectando ao servidor… tente de novo em instantes.', '#bae6fd'); return false; }
+    enviar({ tipo: 'party-convidar', alvo: login });
+    return true;
+  }
+  function responderParty(aceitar) {
+    conviteParty = null; desenharConviteParty();
+    enviar({ tipo: 'party-responder', aceitar: !!aceitar });
+    if (callbacks.aoParty) callbacks.aoParty({ tipo: aceitar ? 'party-aceitando' : 'party-recusando' });
+  }
+  function sairParty() { enviar({ tipo: 'party-sair' }); }
+  function expulsarParty(login) { if (login) enviar({ tipo: 'party-expulsar', alvo: login }); }
+  function pedirLocalizacao() { enviar({ tipo: 'localizar-jogadores' }); }
+  function enviarPartyXp(xp, mob, x, y, mobLevel) {
+    if (!partyAtual) return;
+    enviar({ tipo: 'party-xp', xp: Math.round(xp || 0), mob: String(mob || 'mob').slice(0, 40),
+      x: Math.round(x || 0), y: Math.round(y || 0), mobLevel: mobLevel || 1 });
+  }
   function conectar(novoToken, cbs, info) {
     token = novoToken || token;
     callbacks = cbs || callbacks;
@@ -192,7 +241,31 @@ window.ValfendaOnline = (() => {
       if (m.tipo === 'dano-pvp' && m.morreu) limparAlvo(false);
       if (m.tipo === 'pvp-recusado' && (m.motivo === 'alvo-invalido')) limparAlvo(false);
       if ((m.tipo === 'ataque-visual' || m.tipo === 'dano-pvp' || m.tipo === 'acerto-pvp' || m.tipo === 'pvp-recusado' || m.tipo === 'alvo-selecionado') && callbacks.aoPvP) callbacks.aoPvP(m);
-      if (m.tipo === 'chat') { if (m.login && m.login !== loginAtual) { naoLidas += 1; desenharBotaoChat(); } if (callbacks.aoChat) callbacks.aoChat(m.de, m.texto, m.role, m.login); }
+      if (m.tipo === 'bem-vindo') { partyAtual = m.party || null; }
+      if (m.tipo === 'jogadores-localizacao' && Array.isArray(m.jogadores)) {
+        m.jogadores.forEach((j) => {
+          jogadores[j.login] = j;
+          if (j.login !== loginAtual && callbacks.aoMoverJogador) callbacks.aoMoverJogador(j);
+        });
+        if (callbacks.aoLocalizacao) callbacks.aoLocalizacao(m.jogadores);
+      }
+      if (m.tipo === 'party-convite') {
+        conviteParty = m; desenharConviteParty();
+        aviso('👥 Convite de party de ' + (m.nome || m.de) + '!', '#bbf7d0');
+      }
+      if (m.tipo === 'party-atualizada') {
+        partyAtual = m.party || null;
+        if (partyAtual) {
+          (partyAtual.membros || []).forEach((j) => { jogadores[j.login] = j; });
+          if (alvoAtual && (partyAtual.membros || []).some((j) => j.login === alvoAtual)) limparAlvo(true);
+        }
+        desenharSelo();
+      }
+      if (m.tipo === 'party-convite-enviado') aviso('👥 Convite de party enviado para ' + (m.nome || m.alvo) + '.', '#bbf7d0');
+      if (m.tipo === 'party-convite-recusado') aviso('👥 ' + (m.nome || m.de) + ' recusou o convite de party.', '#fda4af');
+      if (m.tipo === 'party-recusada' && m.texto) aviso('👥 ' + m.texto, '#fda4af');
+      if (m.tipo.indexOf('party-') === 0 && callbacks.aoParty) callbacks.aoParty(m);
+      if (m.tipo === 'chat') { if (m.login && m.login !== loginAtual) { naoLidas += 1; desenharBotaoChat(); } if (callbacks.aoChat) callbacks.aoChat(m.de, m.texto, m.role, m.login, m.canal); }
       desenharSelo();
     };
     ws.onclose = () => {
@@ -255,12 +328,20 @@ window.ValfendaOnline = (() => {
     desconectar() {
       fecharDeProposito = true;
       clearTimeout(reconectarTimer);
-      token = ''; jogadores = {}; alvoAtual = null; desenharAlvo();
+      token = ''; jogadores = {}; alvoAtual = null; partyAtual = null; conviteParty = null; desenharAlvo(); desenharConviteParty();
       if (ws) { try { ws.close(); } catch (e) { /* já fechado */ } }
       desenharSelo();
     },
     enviarPosicao(p) { enviar(Object.assign({ tipo: 'posicao' }, p || {})); },
-    enviarChat(texto) { enviar({ tipo: 'chat', texto }); },
+    enviarChat(texto, canal) { enviar({ tipo: 'chat', texto, canal: canal || '' }); },
+    convidarParty,
+    responderParty,
+    sairParty,
+    expulsarParty,
+    pedirLocalizacao,
+    enviarPartyXp,
+    party: () => partyAtual,
+    conviteParty: () => conviteParty,
     selecionarAlvo,
     limparAlvo() { limparAlvo(true); },
     alvo: () => alvoAtual,

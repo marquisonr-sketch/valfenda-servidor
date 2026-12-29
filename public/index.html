@@ -691,6 +691,26 @@
   .menu-vol span { min-width: 42px; text-align: right; color: #fff7e0; }
   .utility.open .util-btn small { font-size: 11px; }
   .utility.open .util-btn:nth-child(-n+4) { display: none !important; }
+  /* 👥 Party: ícone visível na lateral e primeiro botão do MENU aberto */
+  #btnParty { border-color: rgba(74,222,128,.95) !important;
+    background: linear-gradient(180deg, rgba(20,83,45,.96), rgba(8,47,32,.96)) !important; }
+  body[data-state="fight"] .utility.open #btnParty {
+    display: flex !important; grid-column: 1 / -1; min-height: 58px; font-size: 16px; }
+  #btnParty.tem-convite { animation: partyConvitePulso 0.9s ease-in-out infinite alternate; }
+  @keyframes partyConvitePulso {
+    from { box-shadow: 0 0 0 rgba(74,222,128,0); }
+    to { box-shadow: 0 0 22px rgba(74,222,128,.95); } }
+  .party-chip.real { border-color: rgba(74,222,128,.95);
+    background: rgba(8,38,24,.92); }
+  .party-search { width: 100%; box-sizing: border-box; min-height: 50px; border-radius: 13px;
+    border: 1.5px solid rgba(74,222,128,.7); background: rgba(0,0,0,.35); color: #fff;
+    font: inherit; font-weight: 800; padding: 10px 13px; margin: 8px 0; }
+  .party-online-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px; margin: 8px 0; border-radius: 14px;
+    background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.16); }
+  .party-online-row.na-party { border-color: rgba(74,222,128,.9); background: rgba(20,83,45,.35); }
+  .party-online-row .quem { flex: 1 1 190px; min-width: 0; }
+  .party-online-row .onde { color: #bbf7d0; font-weight: 800; }
   .menu-toggle {
     position: absolute; right: 8px; top: 452px; width: 64px; min-height: 44px; z-index: 5;
     z-index: 7;
@@ -2656,12 +2676,12 @@
             <li><b>Voar e montar:</b> o botão <b>🐎 Montaria</b> fica no canto vazio embaixo, à direita do joystick e acima da barra de poderes, longe das barras, do joystick e dos botões de ataque. O <b>som</b> (ligar/desligar, música e volume) fica dentro do <b>MENU</b>, fora da tela do jogo. Com asas equipadas, toque em voar para cruzar o lago e as cidades pelo céu. Montarias voadoras (grifo, pégaso e dragões) voam sem gastar mana: segure <b>▲ Subir</b> e <b>▼ Descer</b> na tela (ou PageUp/PageDown) para controlar a altitude. No <b>level 100</b>, a Armeria Real da Capital vende a montaria <b>Dragão Lendário nível 100</b>: dragão grande e proporcional ao herói, de <b>escamas vinho, peito dourado segmentado, chifres, dentes e asas de membrana com veios e garras</b> — a maior montaria, a mais rápida e a que voa mais alto sobre todo o mapa! Os dragões chefões, os domáveis e o dragãozinho têm o mesmo visual detalhado. Suas montarias ficam guardadas na coleção (Aventura → Montarias) e você troca quando quiser.</li>
             <li><b>Novidades:</b> <b>Guardião do Portal</b> em cada cidade e nas vilas novas (<b>Vila da Ponte</b> e <b>Vila das Quedas</b>) com teletransporte para cidades e <b>áreas de caça por level</b> (Mapa mostra level, mobs e drops; drops temáticos caem dos mobs), <b>6 terras novas</b> de caça, <b>história até o capítulo 8</b>, <b>leilão</b> de itens raros e nível da guilda. Prévia <b>3D girando</b> na criação do personagem, minimapa com portais, castelo e clima, <b>5 masmorras</b> com chefões novos (Dragão de Lava, Dragão de Gelo e Rei das Sombras), <b>guerra pelo castelo em 2 ondas</b> com tributo para a guilda, pets novos (raposa, corujinha e filhote de grifo), montarias novas (urso e pégaso), <b>conjunto lendário de Valfenda</b> no level 100 e clima vivo com chuva, neve, tempestade e <b>arco-íris</b> depois da chuva.</li>
             <li><b>Conta com login e senha (grátis):</b> crie sua conta na tela inicial com login e senha e entre sempre com ela. Seu progresso fica salvo na sua conta neste aparelho. <b>👑 Administrador:</b> marque o celular do dono na tela inicial com o botão “Este celular é o Administrador” para entrar como admin com poderes totais neste aparelho; sem a marcação, a entrada é como <b>player normal</b>, sem poderes de admin. Como ainda não há servidor, a marcação vale neste aparelho — a proteção de verdade da conta do dono chega com o online. Para convidar amigos, compartilhe o jogo pelo botão de compartilhar do aplicativo.</li>
-            <li><b>🌟 Mundo Vivo (MENU):</b> <b>Grupo/party</b> — recrute até 3 companheiros que lutam ao seu lado e dão bônus de XP; <b>Chat do reino</b> com canais Geral, Grupo, Guilda e Sistema; <b>Craft completo</b> — forje poções grandes, pedras de refino, essências e amuletos com materiais de drop e coleta; <b>Encantamento elemental</b> — fogo, gelo, raio, luz, sombra ou natureza na arma, até +10, com vantagem contra certos monstros; <b>World Boss com horário</b> — Ignivar Ancestral aparece <b>de hora em hora, no minuto :00</b>, no Vale do Gigante, com recompensa gigante; <b>PvP aberto</b> — ligue o modo e rivais te caçam fora das cidades: vença e ganhe honra e moedas, caia e perde moedas; <b>Temporada e Passe</b> — junte pontos caçando, craftando e vencendo chefões e resgate recompensas em 20 níveis. <b>Online real</b> com outros jogadores chega na etapa do servidor — por enquanto os companheiros e o chat são do reino (NPC), sem fingir que são pessoas reais.</li>
+            <li><b>🌟 Mundo Vivo (MENU):</b> <b>👥 Party com players online</b> — ícone <b>👥 Party</b> na lateral e no topo do MENU: busque o player <b>pelo nome</b>, veja <b>onde ele está</b>, localize no mapa e toque em <b>Enviar party</b> (ou dê 2 toques nele); quem aceitar caça junto e ganha <b>XP compartilhada</b> perto um do outro. Companheiros NPC continuam em Mundo Vivo → Grupo; <b>Chat do reino</b> com canais Geral, Grupo, Guilda e Sistema; <b>Craft completo</b> — forje poções grandes, pedras de refino, essências e amuletos com materiais de drop e coleta; <b>Encantamento elemental</b> — fogo, gelo, raio, luz, sombra ou natureza na arma, até +10, com vantagem contra certos monstros; <b>World Boss com horário</b> — Ignivar Ancestral aparece <b>de hora em hora, no minuto :00</b>, no Vale do Gigante, com recompensa gigante; <b>PvP aberto</b> — ligue o modo e rivais te caçam fora das cidades: vença e ganhe honra e moedas, caia e perde moedas; <b>Temporada e Passe</b> — junte pontos caçando, craftando e vencendo chefões e resgate recompensas em 20 níveis. <b>Online real</b> com outros jogadores, party, chat e PvP com target já funcionam pelo servidor.</li>
             <li><b>Raças e classes novas:</b> além das 8 classes, agora tem <b>Druida da Floresta</b>, <b>Necromante</b>, <b>Orc Bruto</b> (raça Orc jogável!), <b>Barda</b> e <b>Elfa Sombria</b> — 13 classes no total, cada uma com seus 10 poderes, arma e som próprios. Filtre pelas abas de raça na criação do personagem.</li>
             <li><b>Salvar:</b> o jogo salva sozinho na sua conta a cada poucos segundos — toque em “Continuar” para voltar de onde parou.</li>
             <li><b>Criar personagem:</b> depois de escolher a classe, escolha o <b>sexo</b> (♂ masculino ou ♀ feminino), o <b>estilo e a cor do cabelo</b> (longo, curto, rabo de cavalo, coque, moicano, trança, ondulado ou careca) e, no masculino, se terá <b>barba</b> e o estilo dela (sem barba, curta, cheia, longa de mago, cavanhaque ou só bigode). A prévia gira mostrando tudo mudando na hora e as escolhas ficam salvas na sua conta.</li>
             <li><b>Qualidade:</b> em <b>MENU → ⚙ Qualidade</b> escolha Automática, Baixa, Média, Alta, Ultra ou <b>Avançado</b> (máximo realismo adaptativo), ligue botões grandes, a música épica medieval (violino, coro e tambores de guerra) e o medidor de FPS.</li>
-            <li><b>Toque nos personagens:</b> <b>1 toque</b> em cima de um NPC, player ou mob pega o <b>alvo 🎯</b>; <b>2 toques</b> (toque de novo no mesmo personagem) <b>fala/abre</b> — conversa, loja, buffer, teletransporte ou chat do player; no mob, o 2º toque ataca. Não tem mais botão “Falar com...” na tela. Lojas, portais, baús e pontos de coleta também abrem com 2 toques.</li>
+            <li><b>Toque nos personagens:</b> <b>1 toque</b> em cima de um NPC, player ou mob pega o <b>alvo 🎯</b>; <b>2 toques</b> (toque de novo no mesmo personagem) <b>fala/abre</b> — conversa, loja, buffer ou teletransporte; <b>no player online, o 2º toque envia convite de party 👥</b>; no mob, o 2º toque ataca. Não tem mais botão “Falar com...” na tela. Lojas, portais, baús e pontos de coleta também abrem com 2 toques.</li>
             <li><b>Minimizar as informações:</b> toque em <b>− Info</b> (ou aperte <b>H</b>) para recolher <b>todas as informações</b> da tela — retrato, nome, XP, minimapa, missão, MENU, ações, câmera, montaria, grupo, alvo, buffs e online/chat. Ficam sempre visíveis só <b>HP, Mana e a barra de Poder</b> (e os controles de jogar). Toque em <b>+ Info</b> para mostrar tudo. O minimapa e o painel de missão também têm botão próprio <b>− Mapa</b> / <b>− Missão</b>. Sua escolha fica salva.</li>
             <li><b>Formato da tela (celular ou PC):</b> em <b>MENU → 📱💻 Formato da tela</b> (ou MENU → ⚙ Qualidade) escolha <b>Automático</b> (o jogo reconhece o aparelho), <b>📱 Celular</b> (botões grandes e afastados nos cantos, poderes em 2 fileiras em pé) ou <b>💻 PC</b> (tela larga, sem joystick: <b>WASD</b> anda, <b>Shift</b> corre, arrastar o <b>mouse</b> gira a câmera, <b>roda do mouse</b> dá zoom, <b>1–0</b> poderes, <b>J/K/L</b> ataque, <b>E</b> falar). Nos dois formatos os botões ficam nas bordas, sem cobrir o personagem, e <b>1 clique/toque pega o alvo, 2 cliques/toques fala/abre</b>. A escolha fica salva neste aparelho.</li>
             <li><b>Controles:</b> toque duas vezes no joystick para dar uma investida rápida; arraste na tela para girar a câmera atrás do herói e pinçe para zoom.</li>
@@ -3113,6 +3133,7 @@
 
   <div class="utility" aria-label="Ações da aventura">
     <button type="button" class="util-btn" id="btnMounts">🐎 Montarias<small>Tigre Branco Nv 30 · escada 30–100</small></button>
+    <button type="button" class="util-btn" id="btnParty" aria-label="Party com players online: enviar convite e localizar pelo nome">👥 Party<small id="partyBtnHint">enviar · localizar</small></button>
     <button type="button" class="util-btn" id="btnInventory">Inventário<small>itens</small></button>
     <button type="button" class="util-btn" id="btnSkills">Skills<small>escolher</small></button>
     <button type="button" class="util-btn" id="btnUltimate">Poder especial<small id="ultimateHint">energia 0%</small></button>
@@ -5887,6 +5908,62 @@
   /* ===== Valfenda Online: servidor real (login, presença, posição, chat) ===== */
   var onlinePlayers = {}, onlineActors = {}, onlineLastPos = 0, onlineLastX = null, onlineLastY = null;
   var onlineTargetLogin = null, onlineTargetHintAt = 0; /* target PvP: só o player tocado */
+  /* Party real com players online + localizar pelo nome */
+  var onlineParty = null, onlinePartyInvite = null, onlineLocateLogin = null;
+  function onlinePartyMembers() {
+    return onlineParty && Array.isArray(onlineParty.membros) ? onlineParty.membros : [];
+  }
+  function isOnlinePartyMember(login) {
+    return onlinePartyMembers().some(function (j) { return j.login === login; });
+  }
+  function onlinePlaceName(x, y) {
+    if (typeof x !== "number" || typeof y !== "number") return "lugar desconhecido";
+    if (inArenaCity(x, y, 0)) return "⚔️ Cidade Arena · Coliseu";
+    var cidade = inCityRect(x, y, 0);
+    if (cidade) return "🏰 " + cidade.name;
+    for (var i = 0; i < EXTRA_VILLAGES.length; i++) {
+      if (dist2(x, y, EXTRA_VILLAGES[i].x, EXTRA_VILLAGES[i].y) < 300)
+        return "🏡 " + EXTRA_VILLAGES[i].name;
+    }
+    var zone = ZONES[currentZone(x, y)];
+    return "📍 " + (zone ? zone.name : "Valfenda");
+  }
+  function onlineDistanceText(j) {
+    if (!player || !j || typeof j.x !== "number") return "";
+    var dx = j.x - player.x, dy = j.y - player.y;
+    var d = Math.round(Math.sqrt(dx * dx + dy * dy));
+    if (d < 180) return "bem perto de você";
+    var dirs = ["leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste", "norte", "nordeste"];
+    var dir = dirs[Math.round(((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360 / 45) % 8];
+    return d + " de distância · para o " + dir;
+  }
+  function refreshPartyButton() {
+    var btn = document.getElementById("btnParty");
+    var hint = document.getElementById("partyBtnHint");
+    if (!btn || !hint) return;
+    btn.classList.toggle("tem-convite", !!onlinePartyInvite);
+    if (onlinePartyInvite) hint.textContent = "convite! toque aqui";
+    else if (onlineParty) hint.textContent = onlinePartyMembers().length + "/5 · XP junto";
+    else {
+      var n = Object.keys(onlinePlayers).length;
+      hint.textContent = n ? n + " online · enviar" : "enviar · localizar";
+    }
+  }
+  function inviteOnlineParty(login) {
+    var j = onlinePlayers[login];
+    if (!window.ValfendaOnline || !ValfendaOnline.conectado()) {
+      if (player) floater(player.x, player.y - 92, "Conectando ao servidor… tente de novo.", "#bae6fd", true);
+      return false;
+    }
+    if (isOnlinePartyMember(login)) {
+      if (player) floater(player.x, player.y - 92, "👥 " + ((j && j.name) || login) + " já está na sua party!", "#bbf7d0", true);
+      return false;
+    }
+    var ok = ValfendaOnline.convidarParty(login);
+    if (ok && player) floater(player.x, player.y - 92,
+      "👥 Convite de party enviado para " + ((j && j.name) || login) + "!", "#bbf7d0", true);
+    return ok;
+  }
   function onlineActor(j) {
     var a = onlineActors[j.login];
     if (!a) {
@@ -5939,6 +6016,57 @@
       aoSairJogador: function (quem) {
         delete onlinePlayers[quem]; delete onlineActors[quem];
         if (onlineTargetLogin === quem) onlineTargetLogin = null;
+        if (onlineLocateLogin === quem) onlineLocateLogin = null;
+        refreshPartyButton();
+      },
+      aoLocalizacao: function (lista) {
+        (lista || []).forEach(function (j) {
+          if (j && j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); }
+        });
+        refreshPartyButton();
+        if (state === "map") drawWorldMap();
+        if (state === "mundo" && mundoTab === "grupo" &&
+            !(document.activeElement && document.activeElement.id === "partySearch")) renderMundo();
+      },
+      aoParty: function (m) {
+        if (!m) return;
+        if (m.tipo === "party-convite") {
+          onlinePartyInvite = m;
+          announce("👥 CONVITE DE PARTY!", (m.nome || m.de) + " te convidou. Toque em Aceitar party na tela ou em 👥 Party.", 3.2);
+          sfx.level();
+        } else if (m.tipo === "party-atualizada") {
+          onlineParty = m.party || null;
+          onlinePartyInvite = null;
+          onlinePartyMembers().forEach(function (j) {
+            if (j.login !== login) { onlinePlayers[j.login] = j; onlineActor(j); }
+          });
+          if (m.motivo === "membro-entrou") {
+            announce("👥 " + String(m.nome || "Player").toUpperCase() + " ENTROU NA PARTY!",
+              "Caçem juntos: quem estiver perto ganha XP compartilhada ao matar mobs.", 3);
+            sfx.level();
+          } else if (m.motivo === "voce-saiu") {
+            announce("👥 VOCÊ SAIU DA PARTY", "Toque em 👥 Party para convidar outro player.", 2.4);
+          } else if (m.motivo === "voce-foi-expulso") {
+            announce("👥 VOCÊ SAIU DA PARTY", "O líder te tirou da party.", 2.4);
+          } else if (m.motivo === "membro-saiu" || m.motivo === "saiu-do-jogo" || m.motivo === "expulso") {
+            if (player) floater(player.x, player.y - 92, "👥 " + (m.nome || m.quem || "Um membro") + " saiu da party.", "#bae6fd", true);
+          }
+          refreshPartyFrames();
+        } else if (m.tipo === "party-xp") {
+          if (player && m.xp > 0) {
+            gainXP(m.xp);
+            floater(player.x, player.y - 96,
+              "👥 Party: +" + m.xp + " XP (" + (m.nome || "companheiro") + " matou " + (m.mob || "mob") + ")",
+              "#4ade80", true);
+            novChat("grupo", "👥 Party", "+" + m.xp + " XP compartilhada — " +
+              (m.nome || "companheiro") + " derrotou " + (m.mob || "um mob") + ".", "sys");
+            saveAccountProgress();
+          }
+        } else if (m.tipo === "party-recusando" || m.tipo === "party-aceitando") {
+          onlinePartyInvite = null;
+        }
+        refreshPartyButton();
+        if (state === "mundo" && mundoTab === "grupo") renderMundo();
       },
       aoSelecionarAlvo: function (j) {
         onlineTargetLogin = j ? j.login : null;
@@ -5987,15 +6115,18 @@
             "longe": "Alvo longe demais",
             "sem-alvo": "Toque em um player para selecionar o alvo",
             "alvo-nao-selecionado": "Só ataca o alvo selecionado 🎯",
-            "alvo-invalido": "Alvo não está mais online"
+            "alvo-invalido": "Alvo não está mais online",
+            "mesma-party": "👥 É da sua party: sem PvP entre companheiros"
           };
           if (m.motivo === "alvo-invalido") onlineTargetLogin = null;
           floater(player.x, player.y - 70, motivos[m.motivo] || "PvP recusado", "#bae6fd", true);
         }
       },
-      aoChat: function (de, texto, chatRole, deLogin) {
+      aoChat: function (de, texto, chatRole, deLogin, canal) {
         if (deLogin && deLogin === login) return; /* a própria mensagem já entrou */
-        novChat("geral", de || "Valfenda", texto || "", chatRole === "admin" ? "sys" : "npc");
+        novChat(canal === "party" ? "grupo" : "geral", de || "Valfenda", texto || "",
+          chatRole === "admin" ? "sys" : "npc");
+        if (state === "mundo" && mundoTab === "chat") renderMundoChatLog();
       }
     }, { login: login, role: role });
   }
@@ -6026,9 +6157,10 @@
       var pp = projPoint(a.x, a.y);
       if (!pp || pp.x < -180 || pp.x > W + 180 || pp.y < -220 || pp.y > H + 180) return;
       var isTarget = onlineTargetLogin === login;
+      var naParty = isOnlinePartyMember(login);
       ctx.save(); ctx.textAlign = "center";
       ctx.globalAlpha = isTarget ? 0.5 : 0.32;
-      circ(pp.x, pp.y + 16, isTarget ? 34 + Math.sin(time * 7) * 3 : 26, isTarget ? "#ef4444" : (j.role === "admin" ? "#facc15" : "#38bdf8"));
+      circ(pp.x, pp.y + 16, isTarget ? 34 + Math.sin(time * 7) * 3 : 26, isTarget ? "#ef4444" : naParty ? "#22c55e" : (j.role === "admin" ? "#facc15" : "#38bdf8"));
       ctx.globalAlpha = 1;
       if (isTarget) {
         /* moldura do target: cantos vermelhos/dourados ao redor do personagem */
@@ -6051,11 +6183,11 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
       if (hudMinimized) { ctx.restore(); return; }
-      var label = (isTarget ? "🎯 " : (j.role === "admin" ? "👑 " : "🌐 ")) + (j.name || j.login) + " · Nv " + (j.level || 1);
+      var label = (isTarget ? "🎯 " : naParty ? "👥 " : (j.role === "admin" ? "👑 " : "🌐 ")) + (j.name || j.login) + " · Nv " + (j.level || 1) + (naParty ? " · party" : "");
       ctx.font = "900 15px Rajdhani, sans-serif"; ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(8,14,16,0.88)"; ctx.lineJoin = "round";
       ctx.strokeText(label, pp.x, pp.y - 86);
-      ctx.fillStyle = isTarget ? "#fecdd3" : (j.role === "admin" ? "#fde68a" : "#bae6fd");
+      ctx.fillStyle = isTarget ? "#fecdd3" : naParty ? "#bbf7d0" : (j.role === "admin" ? "#fde68a" : "#bae6fd");
       ctx.fillText(label, pp.x, pp.y - 86);
       if (j.maxHp) {
         var w = 64, pct = Math.max(0, Math.min(1, (j.hp || 0) / j.maxHp));
@@ -6163,7 +6295,7 @@
   function logoutAccount() {
     saveAccountProgress();
     if (window.ValfendaOnline) ValfendaOnline.desconectar();
-    onlinePlayers = {}; onlineActors = {};
+    onlinePlayers = {}; onlineActors = {}; onlineParty = null; onlinePartyInvite = null; onlineLocateLogin = null; refreshPartyButton(); refreshPartyFrames();
     try {
       sessionStorage.removeItem("valfendaOnlineToken");
       sessionStorage.removeItem("valfendaOnlineLogin");
@@ -6619,14 +6751,26 @@
   function refreshPartyFrames() {
     var el = document.getElementById("partyFrames");
     if (!el) return;
-    if (!NOV || !partyMembers || !partyMembers.length) { el.className = "party-frames"; el.innerHTML = ""; return; }
-    el.className = "party-frames on";
-    el.innerHTML = partyMembers.map(function (m) {
+    var chips = [];
+    /* party real: membros online visíveis na tela com nome, level e HP */
+    onlinePartyMembers().forEach(function (j) {
+      if (currentAccount && j.login === currentAccount.login) return;
+      var atual = onlinePlayers[j.login] || j;
+      var pct = atual.maxHp ? Math.max(0, Math.min(100, Math.round((atual.hp || 0) / atual.maxHp * 100))) : 100;
+      chips.push('<div class="party-chip real" title="' + escHtml(onlinePlaceName(atual.x, atual.y)) + '">👥 ' +
+        escHtml(atual.name || atual.login) + " <small>Nv " + (atual.level || 1) +
+        (onlineParty && onlineParty.leader === atual.login ? " · líder" : "") + "</small>" +
+        '<div class="pbar"><i style="width:' + pct + '%"></i></div></div>');
+    });
+    if (NOV && partyMembers) partyMembers.forEach(function (m) {
       var pct = Math.max(0, Math.round(m.hp / m.maxHp * 100));
-      return '<div class="party-chip' + (m._downT > 0 ? " down" : "") + '">' +
+      chips.push('<div class="party-chip' + (m._downT > 0 ? " down" : "") + '">' +
         escHtml(m.name.split(",")[0]) + " <small>Nv " + m.level + (m._downT > 0 ? " · caiu!" : "") + "</small>" +
-        '<div class="pbar"><i style="width:' + pct + '%"></i></div></div>';
-    }).join("");
+        '<div class="pbar"><i style="width:' + pct + '%"></i></div></div>');
+    });
+    if (!chips.length) { el.className = "party-frames"; el.innerHTML = ""; return; }
+    el.className = "party-frames on";
+    el.innerHTML = chips.join("");
   }
   function novPartyTick(dt) {
     partyMembers.forEach(function (m, idx) {
@@ -6862,6 +7006,8 @@
     hidePanels();
     document.getElementById("mundoOverlay").hidden = false;
     state = "mundo";
+    if (mundoTab === "grupo" && window.ValfendaOnline && ValfendaOnline.conectado())
+      ValfendaOnline.pedirLocalizacao();
     renderMundo();
   }
   function renderMundo() {
@@ -6885,30 +7031,95 @@
     else body.innerHTML = novHtmlOnline();
   }
   function novHtmlGrupo() {
-    var html = '<div class="adv-section"><h3>👥 Seu grupo (party) — ' + NOV.party.length + '/3</h3>' +
-      "<p>Companheiros lutam ao seu lado, curandeiros cuidam de você e cada membro dá <b>+10% de XP</b> (grupo cheio: <b>+30%</b>). " +
-      "Quando o servidor online chegar, amigos de verdade entram no lugar deles.</p>";
-    if (!NOV.party.length) html += "<p>Você está caçando sozinho. Recrute o primeiro companheiro <b>grátis</b> abaixo!</p>";
-    NOV.party.forEach(function (p, i) {
+    var conectado = !!(window.ValfendaOnline && ValfendaOnline.conectado());
+    var membros = onlinePartyMembers();
+    var souLider = !!(onlineParty && currentAccount && onlineParty.leader === currentAccount.login);
+    var html = '<div class="adv-section"><h3>👥 Party com players online — ' +
+      (onlineParty ? membros.length + '/5' : 'enviar convite') + '</h3>' +
+      '<p>Toque em <b>👥 Enviar party</b> para convidar outro player, ou dê <b>2 toques</b> em cima dele no mundo. ' +
+      'Quem aceitar entra na party: vocês se veem na tela, <b>matam mobs juntos e quem estiver perto ganha ' +
+      'XP compartilhada (75% do XP do mob)</b> para subir de level. Sem PvP entre companheiros.</p>';
+    if (!conectado) html += '<p>🌐 Conectando ao servidor… se demorar, feche e abra o jogo pelo link/ícone.</p>';
+    if (onlinePartyInvite) {
+      html += '<div class="party-online-row na-party"><div class="quem"><b>👥 Convite de party de ' +
+        escHtml(onlinePartyInvite.nome || onlinePartyInvite.de) + '</b> · Nv ' + (onlinePartyInvite.level || 1) +
+        '<br><span class="onde">Aceite para caçar e ganhar XP juntos.</span></div>' +
+        '<button type="button" class="adv-btn" data-mact="party-online-accept">✅ Aceitar party</button>' +
+        '<button type="button" class="adv-btn secondary" data-mact="party-online-refuse">Recusar</button></div>';
+    }
+    if (onlineParty) {
+      html += '<p><b>Sua party:</b> ' + membros.map(function (j) {
+        return (onlineParty.leader === j.login ? '👑 ' : '👥 ') + escHtml(j.name || j.login) + ' Nv ' + (j.level || 1);
+      }).join(' · ') + '</p><div class="adv-actions">' +
+        '<button type="button" class="adv-btn secondary" data-mact="party-online-leave">Sair da party</button>' +
+        '<button type="button" class="adv-btn secondary" data-mact="party-online-refresh">📍 Atualizar onde estão</button></div>';
+    }
+    html += '</div>';
+
+    /* localizar player online pelo nome: onde está + mapa + convidar */
+    var lista = Object.keys(onlinePlayers).map(function (lg) { return onlinePlayers[lg]; })
+      .filter(function (j) { return j && (!currentAccount || j.login !== currentAccount.login); })
+      .sort(function (a, b) {
+        var pa = isOnlinePartyMember(a.login) ? 0 : 1, pb = isOnlinePartyMember(b.login) ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return String(a.name || a.login).localeCompare(String(b.name || b.login), 'pt-BR');
+      });
+    html += '<div class="adv-section"><h3>📍 Players online — localizar pelo nome (' + lista.length + ')</h3>' +
+      '<p>Veja <b>onde cada player está</b> (cidade ou área), toque em <b>📍 Localizar no mapa</b> ' +
+      'para ver o marcador com o nome dele, ou em <b>👥 Enviar party</b> para convidar.</p>' +
+      '<input id="partySearch" class="party-search" type="search" placeholder="🔎 Buscar player pelo nome…" ' +
+      'aria-label="Buscar player online pelo nome" autocomplete="off">';
+    if (!lista.length) {
+      html += '<p>Ninguém mais online agora. Mande o link do jogo para um amigo entrar, ' +
+        'depois toque em <b>📍 Atualizar onde estão</b>.</p>' +
+        '<div class="adv-actions"><button type="button" class="adv-btn" data-mact="party-online-refresh">📍 Atualizar onde estão</button></div>';
+    }
+    lista.forEach(function (j) {
+      var naParty = isOnlinePartyMember(j.login);
+      var onde = onlinePlaceName(j.x, j.y);
+      var busca = ((j.name || '') + ' ' + j.login + ' ' + onde).toLowerCase();
+      html += '<div class="party-online-row' + (naParty ? ' na-party' : '') + '" data-party-search="' + escHtml(busca) + '">' +
+        '<div class="quem"><b>' + (naParty ? '👥 ' : '🌐 ') + escHtml(j.name || j.login) + '</b>' +
+        (j.role === 'admin' ? ' 👑' : '') + ' · Nv ' + (j.level || 1) +
+        (j.class ? ' · ' + escHtml(j.class) : '') +
+        '<br><span class="onde">' + escHtml(onde) + '</span> · ' + escHtml(onlineDistanceText(j)) +
+        (j.maxHp ? '<br>HP ' + Math.max(0, Math.round(j.hp || 0)) + '/' + Math.round(j.maxHp) : '') + '</div>' +
+        '<button type="button" class="adv-btn secondary" data-mact="party-online-locate" data-arg="' + escHtml(j.login) + '">📍 Localizar no mapa</button>' +
+        (naParty
+          ? '<button type="button" class="adv-btn" disabled>👥 Na sua party</button>' +
+            (souLider ? '<button type="button" class="adv-btn secondary" data-mact="party-online-kick" data-arg="' + escHtml(j.login) + '">Expulsar</button>' : '')
+          : '<button type="button" class="adv-btn" data-mact="party-online-invite" data-arg="' + escHtml(j.login) + '"' +
+            (conectado ? '' : ' disabled') + '>👥 Enviar party</button>') +
+        '<button type="button" class="adv-btn secondary" data-mact="party-online-chat" data-arg="' + escHtml(j.login) + '">💬 Chat</button>' +
+        '</div>';
+    });
+    html += '</div>';
+
+    /* companheiros NPC continuam, separados da party real */
+    html += '<div class="adv-section"><h3>Companheiros do reino (NPC) — ' + NOV.party.length + '/3</h3>' +
+      '<p>Companheiros do jogo lutam ao seu lado, curandeiros cuidam de você e cada membro dá <b>+10% de XP</b> ' +
+      '(grupo cheio: <b>+30%</b>). A <b>party com players de verdade</b> fica acima, no ícone 👥 Party.</p>';
+    if (!NOV.party.length) html += '<p>Você está sem companheiro NPC. Recrute o primeiro <b>grátis</b> abaixo!</p>';
+    NOV.party.forEach(function (pp, i) {
       var m = partyMembers[i];
-      html += '<div class="account-row"><div><b>' + escHtml(p.name) + "</b>" +
-        '<div class="meta">' + escHtml(HEROES[p.type].role) + " · Nv " + player.level +
-        (m ? " · HP " + Math.max(0, Math.ceil(m.hp)) + "/" + m.maxHp : "") + "</div></div>" +
+      html += '<div class="account-row"><div><b>' + escHtml(pp.name) + '</b>' +
+        '<div class="meta">' + escHtml(HEROES[pp.type].role) + ' · Nv ' + player.level +
+        (m ? ' · HP ' + Math.max(0, Math.ceil(m.hp)) + '/' + m.maxHp : '') + '</div></div>' +
         '<span class="spacer2"></span><button type="button" class="adv-btn secondary" data-mact="party-dismiss" data-arg="' + i + '">Dispensar</button></div>';
     });
-    html += "</div>";
+    html += '</div>';
     if (NOV.party.length < 3) {
       var cost = novPartyCost();
-      html += '<div class="adv-section"><h3>Recrutar companheiro' +
-        (cost ? " — " + cost + " moedas" : " — grátis") + "</h3><div class=\"adv-actions\">";
+      html += '<div class="adv-section"><h3>Recrutar companheiro NPC' +
+        (cost ? ' — ' + cost + ' moedas' : ' — grátis') + '</h3><div class="adv-actions">';
       NOV_PARTY_POOL.forEach(function (c) {
-        var already = NOV.party.some(function (p) { return p.name === c.name; });
+        var already = NOV.party.some(function (pp) { return pp.name === c.name; });
         if (already) return;
         html += '<button type="button" class="adv-btn" data-mact="party-recruit" data-arg="' +
-          escHtml(c.name) + '"' + (coins < cost && !isAdmin ? " disabled" : "") + ">" +
-          escHtml(c.name) + " · " + escHtml(HEROES[c.type].role) + "</button>";
+          escHtml(c.name) + '"' + (coins < cost && !isAdmin ? ' disabled' : '') + '>' +
+          escHtml(c.name) + ' · ' + escHtml(HEROES[c.type].role) + '</button>';
       });
-      html += "</div></div>";
+      html += '</div></div>';
     }
     return html;
   }
@@ -6945,8 +7156,13 @@
     text = String(text || "").trim();
     if (!text) return;
     novChat(chatChannel === "sistema" ? "geral" : chatChannel, player.name, text, "me");
-    if (window.ValfendaOnline && ValfendaOnline.conectado()) ValfendaOnline.enviarChat(text);
-    else novChatReply(text, chatChannel);
+    if (window.ValfendaOnline && ValfendaOnline.conectado()) {
+      if (chatChannel === "grupo" && onlineParty) ValfendaOnline.enviarChat(text, "party");
+      else if (chatChannel === "grupo") {
+        novChat("grupo", "👥 Party", "Você ainda não está em uma party com players. Toque em 👥 Party e envie um convite!", "sys");
+        novChatReply(text, chatChannel);
+      } else ValfendaOnline.enviarChat(text);
+    } else novChatReply(text, chatChannel);
     renderMundoChatLog();
   }
   function novHtmlCraft() {
@@ -7064,8 +7280,8 @@
       '<div class="online-status"><span class="dot" aria-hidden="true"></span><div>' +
       "<b>Servidor online: " + (window.ValfendaOnline && ValfendaOnline.conectado() ? "conectado 🌐" : "conectando…") + "</b>" +
       "<p>Você está jogando no <b>servidor Valfenda</b>: login validado, presença e posição de outros jogadores e chat real. " +
-      "<b>Online real</b> — outros jogadores no mesmo mundo e chat com pessoas de verdade. Party com amigos, PvP e " +
-      "World Boss para todos juntos evoluem nas próximas etapas do servidor.</p>" +
+      "<b>Online real</b> — outros jogadores no mesmo mundo e chat com pessoas de verdade. Party com amigos (ícone 👥 Party: enviar convite, localizar pelo nome e XP compartilhada), chat e PvP com target já funcionam. Mobs e " +
+      "World Boss ainda são locais em cada aparelho.</p>" +
       "</div></div>" +
       '<div class="online-grid">' +
       '<div class="adv-section"><h3>👤 Sua conta</h3><p>Login: <b>' +
@@ -7090,14 +7306,15 @@
       '<div class="adv-section"><h3>✅ Já pronto no jogo</h3><ul class="online-ready">' +
       "<li>Conta grátis com login e senha</li>" +
       "<li>Aparelho do Administrador x player normal</li>" +
-      "<li>Grupo/party, chat do reino e guilda</li>" +
+      "<li>👥 Party com players online: convite, localizar pelo nome/no mapa e XP compartilhada</li>" +
+      "<li>Chat real, PvP com target e companheiros NPC</li>" +
       "<li>PvP aberto, World Boss de hora em hora e passe</li>" +
       "</ul></div>" +
-      '<div class="adv-section"><h3>🌐 Chega com o servidor</h3><ul class="online-ready">' +
-      '<li class="soon">Outros jogadores reais no mesmo mundo</li>' +
-      '<li class="soon">Party e chat com pessoas de verdade</li>' +
-      '<li class="soon">PvP e World Boss para todos juntos</li>' +
-      '<li class="soon">Proteção definitiva da conta do dono</li>' +
+      '<div class="adv-section"><h3>🌐 Online de verdade</h3><ul class="online-ready">' +
+      '<li>Outros jogadores reais no mesmo mundo</li>' +
+      '<li>👥 Party e chat com pessoas de verdade</li>' +
+      '<li>PvP só com target, fora das cidades e na Cidade Arena</li>' +
+      '<li class="soon">Mobs e World Boss sincronizados para todos juntos</li>' +
       "</ul></div></div>" +
       '<div class="adv-section"><h3>Quem está no mundo agora (neste aparelho)</h3><p>' +
       "🟢 <b>" + escHtml(player.name) + "</b> (você) · Nv " + player.level +
@@ -7120,7 +7337,42 @@
   }
   function novMundoAction(act, arg) {
     ensureAudio();
-    if (act === "party-recruit") {
+    if (act === "party-online-invite") {
+      inviteOnlineParty(arg); sfx.ui(); return;
+    } else if (act === "party-online-accept") {
+      if (window.ValfendaOnline) ValfendaOnline.responderParty(true);
+      onlinePartyInvite = null; refreshPartyButton(); sfx.level(); renderMundo(); return;
+    } else if (act === "party-online-refuse") {
+      if (window.ValfendaOnline) ValfendaOnline.responderParty(false);
+      onlinePartyInvite = null; refreshPartyButton(); sfx.ui(); renderMundo(); return;
+    } else if (act === "party-online-leave") {
+      if (window.ValfendaOnline) ValfendaOnline.sairParty();
+      sfx.ui(); return;
+    } else if (act === "party-online-kick") {
+      if (window.ValfendaOnline) ValfendaOnline.expulsarParty(arg);
+      sfx.ui(); return;
+    } else if (act === "party-online-refresh") {
+      if (window.ValfendaOnline) ValfendaOnline.pedirLocalizacao();
+      sfx.ui(); return;
+    } else if (act === "party-online-locate") {
+      onlineLocateLogin = arg;
+      if (window.ValfendaOnline) ValfendaOnline.pedirLocalizacao();
+      closePanelToFight();
+      openMap();
+      var alvoLoc = onlinePlayers[arg];
+      if (alvoLoc) announce("📍 " + String(alvoLoc.name || arg).toUpperCase(),
+        "Está em " + onlinePlaceName(alvoLoc.x, alvoLoc.y) + " · " + onlineDistanceText(alvoLoc) +
+        ". Marcador 👥/📍 no mapa.", 3);
+      return;
+    } else if (act === "party-online-chat") {
+      var alvoChat = onlinePlayers[arg];
+      mundoTab = "chat"; chatChannel = "geral"; renderMundo();
+      setTimeout(function () {
+        var inp = document.getElementById("chatInput");
+        if (inp) { inp.value = "@" + ((alvoChat && alvoChat.name) || arg) + " "; inp.focus(); }
+      }, 120);
+      return;
+    } else if (act === "party-recruit") {
       var cand = NOV_PARTY_POOL.filter(function (c) { return c.name === arg; })[0];
       if (!cand || NOV.party.length >= 3) return;
       var cost = novPartyCost();
@@ -7245,6 +7497,13 @@
     var btn = e.target.closest ? e.target.closest("[data-mact]") : null;
     if (!btn || btn.disabled) return;
     novMundoAction(btn.getAttribute("data-mact"), btn.getAttribute("data-arg"));
+  });
+  document.getElementById("mundoBody").addEventListener("input", function (e) {
+    if (!e.target || e.target.id !== "partySearch") return;
+    var termo = String(e.target.value || "").trim().toLowerCase();
+    document.querySelectorAll("[data-party-search]").forEach(function (row) {
+      row.style.display = !termo || row.getAttribute("data-party-search").indexOf(termo) >= 0 ? "" : "none";
+    });
   });
   document.getElementById("mundoBody").addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target && e.target.id === "chatInput") {
@@ -11506,7 +11765,12 @@
           pickups.push({ type: Math.random() < 0.7 ? "heart" : "crystal", x: target.x, y: target.y, amount: 26, taken: false, phase: Math.random() * 6, dropped: true });
         }
         rollAreaDrop(target);
-        gainXP(Math.round((ENEMY_TYPES[target.type].coins || 15) * (target.rewardMult || 1) * 1.8));
+        var mobBaseXp = Math.round((ENEMY_TYPES[target.type].coins || 15) * (target.rewardMult || 1) * 1.8);
+        gainXP(mobBaseXp);
+        /* party real: servidor manda 75% do XP para membros perto daqui */
+        if (onlineParty && window.ValfendaOnline && ValfendaOnline.conectado())
+          ValfendaOnline.enviarPartyXp(mobBaseXp, target.name || ENEMY_TYPES[target.type].name,
+            target.x, target.y, target.level || ENEMY_TYPES[target.type].lv || 1);
         expansionOnKill(target);
         novOnKill(target, attacker);
       }
@@ -14288,7 +14552,7 @@
         if (aj && (inCityRect(player.x, player.y, 0) || inCityRect(aj.x, aj.y, 0)))
           floater(player.x, player.y - 112, "Cidade segura: PvP só fora da cidade", "#bae6fd", true);
       }
-      floater(t.ref.x, t.ref.y - 118, "🎯 " + tapTargetName(t) + " · 2 toques p/ falar", "#fda4af", true);
+      floater(t.ref.x, t.ref.y - 118, "🎯 " + tapTargetName(t) + (isOnlinePartyMember(t.login) ? " · 👥 sua party" : " · 2 toques p/ enviar party"), "#fda4af", true);
     } else if (t.kind === "mob") {
       combatTarget = t.ref;
       combatUntil = Math.max(combatUntil, elapsed + 9);
@@ -14319,15 +14583,13 @@
   function openTapTarget(t) {
     ensureAudio();
     if (t.kind === "online") {
-      var nome = tapTargetName(t);
-      openMundo("chat");
-      setTimeout(function () {
-        var inp = document.getElementById("chatInput");
-        if (inp) {
-          if (!inp.value) inp.value = "@" + nome + " ";
-          inp.focus();
-        }
-      }, 220);
+      /* 2 toques no player: enviar party (chat fica no 💬 e na lista 👥 Party) */
+      if (isOnlinePartyMember(t.login)) {
+        openMundo("grupo");
+        if (player) floater(player.x, player.y - 92, "👥 " + tapTargetName(t) + " já está na sua party!", "#bbf7d0", true);
+      } else {
+        inviteOnlineParty(t.login);
+      }
       return;
     }
     if (t.kind === "ally") { openMundo("grupo"); return; }
@@ -15361,6 +15623,31 @@
       m.strokeText(houseLabel, x, y - 34);
       m.fillStyle = "#ffe9a8"; m.fillText(houseLabel, x, y - 34);
     })();
+    /* players online no mapa: marcador + nome (👥 party, 📍 localizado) */
+    Object.keys(onlinePlayers).forEach(function (lg) {
+      var j = onlinePlayers[lg];
+      if (!j || typeof j.x !== "number" || typeof j.y !== "number") return;
+      var jx = X(j.x), jy = Y(j.y);
+      var naPartyMapa = isOnlinePartyMember(lg);
+      var localizado = onlineLocateLogin === lg;
+      if (localizado) {
+        m.strokeStyle = "#4ade80"; m.lineWidth = 6;
+        m.beginPath(); m.arc(jx, jy, 34 + Math.sin(time * 5) * 6, 0, Math.PI * 2); m.stroke();
+      }
+      m.fillStyle = naPartyMapa ? "#22c55e" : "#38bdf8";
+      m.strokeStyle = "#ffffff"; m.lineWidth = 4;
+      m.beginPath(); m.arc(jx, jy, localizado ? 17 : 13, 0, Math.PI * 2); m.fill(); m.stroke();
+      m.font = "900 19px Rajdhani, sans-serif"; m.textAlign = "center"; m.textBaseline = "middle";
+      var rotulo = (naPartyMapa ? "👥 " : "📍 ") + (j.name || j.login) + " · Nv " + (j.level || 1);
+      var rw = m.measureText(rotulo).width + 24;
+      var ry = jy < 76 ? jy + 42 : jy - 42;
+      m.fillStyle = naPartyMapa ? "rgba(8,47,32,0.95)" : "rgba(8,30,48,0.95)";
+      m.beginPath();
+      if (m.roundRect) m.roundRect(jx - rw / 2, ry - 16, rw, 32, 10); else m.rect(jx - rw / 2, ry - 16, rw, 32);
+      m.fill();
+      m.strokeStyle = naPartyMapa ? "#4ade80" : "#38bdf8"; m.lineWidth = 2.5; m.stroke();
+      m.fillStyle = "#ffffff"; m.fillText(rotulo, jx, ry + 1);
+    });
     /* VOCÊ: seta girando para a direção do personagem */
     var px = X(player.x), py = Y(player.y);
     var va = typeof player.viewAngle === "number" ? player.viewAngle : Math.atan2(player.diry, player.dirx);
@@ -15446,6 +15733,7 @@
     hidePanels();
     document.getElementById("mapOverlay").hidden = false;
     state = "map";
+    if (window.ValfendaOnline && ValfendaOnline.conectado()) ValfendaOnline.pedirLocalizacao();
     drawWorldMap();
   }
 
@@ -16243,6 +16531,7 @@
     b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   });
   document.getElementById("btnMounts").addEventListener("click", function () { openAdventure("montarias"); });
+  document.getElementById("btnParty").addEventListener("click", function () { openMundo("grupo"); });
   document.getElementById("btnPet").addEventListener("click", function () { openAdventure("pet"); });
   document.getElementById("btnAdventure").addEventListener("click", function () { openAdventure("refino"); });
   document.getElementById("btnHouse").addEventListener("click", function () { openAdventure("casa"); });
