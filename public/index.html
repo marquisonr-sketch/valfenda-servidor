@@ -6128,6 +6128,20 @@
           floater(player.x, player.y - 70, motivos[m.motivo] || "PvP recusado", "#bae6fd", true);
         }
       },
+      aoRestaurarLevel: function (level) {
+        /* ADM restaurou o nível (ex.: Max 1 -> 34): sobe só o nível,
+           mantendo armas, asa, armadura e tudo que estava usando. */
+        if (!player || !level || player.level >= level) { refreshAuthUI(); return; }
+        var diff = level - player.level;
+        player.level = level;
+        player.maxHp = Math.min(600, player.maxHp + diff * 4);
+        player.hp = Math.min(player.maxHp, player.hp + diff * 4);
+        xp = Math.min(xp, xpNext(level) - 1);
+        announce("NÍVEL " + level + " RESTAURADO!", "Seu nível voltou com as mesmas armas, asa e armadura.", 3.2);
+        sfx.level();
+        saveAccountProgress(true);
+        refreshAuthUI(); refreshUtility();
+      },
       aoChat: function (de, texto, chatRole, deLogin, canal) {
         if (deLogin && deLogin === login) return; /* a própria mensagem já entrou */
         novChat(canal === "party" ? "grupo" : "geral", de || "Valfenda", texto || "",

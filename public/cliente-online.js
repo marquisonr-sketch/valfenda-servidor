@@ -189,6 +189,33 @@ window.ValfendaOnline = (() => {
     enviar({ tipo: 'party-xp', xp: Math.round(xp || 0), mob: String(mob || 'mob').slice(0, 40),
       x: Math.round(x || 0), y: Math.round(y || 0), mobLevel: mobLevel || 1 });
   }
+
+  // Restauração de level pelo ADM: grava no save local (sem tocar em
+  // armas/asa/armadura/itens) e avisa o jogo para aplicar na tela.
+  function aplicarRestauracaoLocal(level) {
+    const destino = Math.min(100, Math.max(1, Math.round(Number(level) || 0)));
+    if (!destino || !loginAtual) return;
+    try {
+      const store = JSON.parse(localStorage.getItem('elfoOrcContasV1') || '{}');
+      const rec = store.accounts && store.accounts[loginAtual];
+      if (rec && rec.save && (Number(rec.save.level) || 1) < destino) {
+        const diff = destino - (Number(rec.save.level) || 1);
+        rec.save.level = destino;
+        rec.save.xp = Math.min(Number(rec.save.xp) || 0, Math.round(240 + destino * 80 + destino * destino * 1.65) - 1);
+        if (Number(rec.save.maxHp)) {
+          rec.save.maxHp = Math.min(600, Number(rec.save.maxHp) + diff * 4);
+          rec.save.hp = Math.min(rec.save.maxHp, (Number(rec.save.hp) || rec.save.maxHp) + diff * 4);
+        }
+        rec.updatedAt = Date.now();
+        localStorage.setItem('elfoOrcContasV1', JSON.stringify(store));
+        ultimoSaveRaw = ''; ultimoSaveHash = '';
+      }
+    } catch (e) { /* o servidor também guarda a restauração pendente */ }
+    aviso('⭐ Seu nível foi restaurado para ' + destino + ' pelo Administrador!', '#fde68a');
+    if (callbacks.aoRestaurarLevel) callbacks.aoRestaurarLevel(destino);
+    sincronizarSave(true);
+  }
+
   function conectar(novoToken, cbs, info) {
     token = novoToken || token;
     callbacks = cbs || callbacks;
@@ -241,7 +268,8 @@ window.ValfendaOnline = (() => {
       if (m.tipo === 'dano-pvp' && m.morreu) limparAlvo(false);
       if (m.tipo === 'pvp-recusado' && (m.motivo === 'alvo-invalido')) limparAlvo(false);
       if ((m.tipo === 'ataque-visual' || m.tipo === 'dano-pvp' || m.tipo === 'acerto-pvp' || m.tipo === 'pvp-recusado' || m.tipo === 'alvo-selecionado') && callbacks.aoPvP) callbacks.aoPvP(m);
-      if (m.tipo === 'bem-vindo') { partyAtual = m.party || null; }
+      if (m.tipo === 'bem-vindo') { partyAtual = m.party || null; if (m.restoreLevel) aplicarRestauracaoLocal(m.restoreLevel); }
+      if (m.tipo === 'restaurar-level' && m.level) aplicarRestauracaoLocal(m.level);
       if (m.tipo === 'jogadores-localizacao' && Array.isArray(m.jogadores)) {
         m.jogadores.forEach((j) => {
           jogadores[j.login] = j;
