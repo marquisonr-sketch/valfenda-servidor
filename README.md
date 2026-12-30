@@ -35,6 +35,12 @@ outros jogadores no mesmo mundo. Ele já traz:
   longe não ganha. O servidor valida convite, party cheia, distância,
   teto e ritmo de XP, e **não tem PvP entre companheiros** da mesma
   party. Sem recrutar companheiros NPC: party é só com players de verdade (save antigo não traz companheiro de volta).
+- **🎒 Inventário sempre visível**: botão direto **🎒 Inventário**
+  (armas · armadura · asa) como **primeiro botão da lateral direita**
+  da tela e **primeiro botão, no topo, do MENU aberto** — no celular
+  e no PC, na primeira tela, sem precisar rolar nem procurar. Logo
+  depois vêm **👥 Party** e **🐎 Montarias**, também visíveis na
+  lateral. Só somem quando o jogador minimiza tudo no **− Info**.
 - **PvP online só com alvo selecionado (target)**: toque/clique em cima do
   personagem ou do nome de outro player para selecionar o alvo (moldura
   🎯, painel com nome/level/HP; toque no vazio ou no ✕ para limpar).
