@@ -96,6 +96,31 @@ function checkPassword(login, password) {
   const stored = Buffer.from(a.hash, 'hex');
   return h.length === stored.length && crypto.timingSafeEqual(h, stored);
 }
+
+// Restauração de level pelo Administrador (ex.: Max voltou do 34 para o 1):
+// só SOBE o level, nunca baixa, e não toca em armas/asa/armadura/itens do save.
+function xpNextLevel(level) { return Math.round(240 + level * 80 + level * level * 1.65); }
+function aplicarRestauracaoLevel(conta, alvo) {
+  const atual = Math.max(Number(conta.save && conta.save.level) || 0, Number(conta.player && conta.player.level) || 1);
+  const destino = Math.max(atual, Math.min(100, Math.round(Number(alvo) || 0)));
+  if (destino <= atual) { delete conta.restoreLevel; return { atual, destino: atual, mudou: false }; }
+  conta.restoreLevel = destino; // pendente até o save do aparelho subir já restaurado
+  conta.player = conta.player || {};
+  conta.player.level = destino;
+  if (conta.save && typeof conta.save === 'object') {
+    const diff = destino - (Number(conta.save.level) || 1);
+    conta.save.level = destino;
+    conta.save.xp = Math.min(Number(conta.save.xp) || 0, xpNextLevel(destino) - 1);
+    if (diff > 0 && Number(conta.save.maxHp)) {
+      conta.save.maxHp = Math.min(600, Number(conta.save.maxHp) + diff * 4);
+      conta.save.hp = Math.min(conta.save.maxHp, (Number(conta.save.hp) || conta.save.maxHp) + diff * 4);
+    }
+    conta.saveUpdatedAt = Date.now();
+  }
+  saveAccounts();
+  return { atual, destino, mudou: true };
+}
+
 function newSession(login) {
   const token = crypto.randomBytes(32).toString('hex');
   sessions.set(crypto.createHash('sha256').update(token).digest('hex'),
@@ -175,7 +200,7 @@ const server = http.createServer(async (req, res) => {
     if (!password || String(password).length < 4) return sendJson(res, 400, { erro: 'Senha muito curta: mínimo 4 caracteres.' });
     if (accounts[l]) return sendJson(res, 409, { erro: 'Esse login já existe. Entre com sua senha.' });
     createAccount(l, String(password), 'player');
-    return sendJson(res, 201, { ok: true, token: newSession(l), login: l, role: 'player', player: accounts[l].player, save: accounts[l].save || null, saveUpdatedAt: accounts[l].saveUpdatedAt || 0 });
+    return sendJson(res, 201, { ok: true, token: newSession(l), login: l, role: 'player', player: accounts[l].player, save: accounts[l].save || null, saveUpdatedAt: accounts[l].saveUpdatedAt || 0, restoreLevel: accounts[l].restoreLevel || 0 });
   }
   if (url.pathname === '/api/login' && req.method === 'POST') {
     const { login, password } = await readBody(req);
@@ -183,19 +208,33 @@ const server = http.createServer(async (req, res) => {
     if (!accounts[l] || !(await checkPasswordAsync(l, String(password || '')))) {
       return sendJson(res, 401, { erro: 'Login ou senha errados.' });
     }
-    return sendJson(res, 200, { ok: true, token: newSession(l), login: l, role: accounts[l].role, player: accounts[l].player, save: accounts[l].save || null, saveUpdatedAt: accounts[l].saveUpdatedAt || 0 });
+    return sendJson(res, 200, { ok: true, token: newSession(l), login: l, role: accounts[l].role, player: accounts[l].player, save: accounts[l].save || null, saveUpdatedAt: accounts[l].saveUpdatedAt || 0, restoreLevel: accounts[l].restoreLevel || 0 });
   }
   if (url.pathname === '/api/save' && (req.method === 'GET' || req.method === 'POST')) {
     const login = authLogin(req);
     if (!login || !accounts[login]) return sendJson(res, 401, { erro: 'Entre de novo para salvar.' });
     if (req.method === 'GET') {
-      return sendJson(res, 200, { ok: true, save: accounts[login].save || null, saveUpdatedAt: accounts[login].saveUpdatedAt || 0 });
+      return sendJson(res, 200, { ok: true, save: accounts[login].save || null, saveUpdatedAt: accounts[login].saveUpdatedAt || 0, restoreLevel: accounts[login].restoreLevel || 0 });
     }
     const body = await readBody(req, 512 * 1024);
     if (!body.save || typeof body.save !== 'object' || Array.isArray(body.save)) {
       return sendJson(res, 400, { erro: 'Save inválido.' });
     }
     const updatedAt = Math.min(Date.now(), Math.max(0, Number(body.updatedAt) || Date.now()));
+    // Restauração pendente (ADM): sobe só level/xp/maxHp do save que chega;
+    // armas, asa, armadura e itens que ele estava usando ficam intactos.
+    const restaurarPara = Number(accounts[login].restoreLevel) || 0;
+    if (restaurarPara > (Number(body.save.level) || 0)) {
+      const diffR = restaurarPara - (Number(body.save.level) || 1);
+      body.save.level = restaurarPara;
+      body.save.xp = Math.min(Number(body.save.xp) || 0, xpNextLevel(restaurarPara) - 1);
+      if (diffR > 0 && Number(body.save.maxHp)) {
+        body.save.maxHp = Math.min(600, Number(body.save.maxHp) + diffR * 4);
+        body.save.hp = Math.min(body.save.maxHp, (Number(body.save.hp) || body.save.maxHp) + diffR * 4);
+      }
+    } else if (restaurarPara && (Number(body.save.level) || 0) >= restaurarPara) {
+      delete accounts[login].restoreLevel;
+    }
     // Level salvo sempre: save com level menor nunca apaga o maior da conta,
     // nem depois de vencer o chefe final / reiniciar num aparelho.
     const levelSalvo = Number(accounts[login].save && accounts[login].save.level) || 0;
@@ -338,7 +377,7 @@ server.on('upgrade', (req, socket) => {
   try { socket.setNoDelay(true); } catch { /* ok */ }
   const client = { login, role: accounts[login].role, lastSeen: Date.now(), player: { ...accounts[login].player }, lastChat: 0, lastPos: 0, lastAttack: 0, targetLogin: null, partyId: null, partyInvite: null, lastPartyInvite: 0, partyXpTimes: [] };
   clients.set(socket, client);
-  wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList(), party: null });
+  wsSend(socket, { tipo: 'bem-vindo', voce: publicPlayer(client), jogadores: playerList(), party: null, restoreLevel: accounts[login].restoreLevel || 0 });
   broadcast({ tipo: 'entrou', jogador: publicPlayer(client) }, socket);
   broadcast({ tipo: 'chat', de: 'Valfenda', texto: `${client.player.name} entrou no jogo.` }, socket);
 
@@ -621,6 +660,23 @@ function handleMessage(socket, client, msg) {
       const [cmd, ...rest] = texto.slice(1).split(' ');
       if (cmd === 'anuncio') return broadcast({ tipo: 'chat', de: '📣 Administrador', login: client.login, role: 'admin', texto: rest.join(' ') });
       if (cmd === 'jogadores') return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: 'Online: ' + playerList().map((p) => p.name).join(', ') });
+      if (cmd === 'restaurar-level' || cmd === 'level') {
+        const alvoLogin = (rest[0] || '').toLowerCase();
+        const alvoLevel = Math.min(100, Math.max(1, Math.round(Number(rest[1]) || 0)));
+        if (!alvoLogin || !alvoLevel) return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: 'Uso: /restaurar-level login level (ex.: /restaurar-level max 34)' });
+        const conta = accounts[alvoLogin];
+        if (!conta) return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: `Conta "${alvoLogin}" não existe neste servidor (pode ter se perdido num reinício). Peça para ele criar a conta de novo com o MESMO login e a senha dele, entrar no jogo, e aí repita /restaurar-level ${alvoLogin} ${alvoLevel}.` });
+        const r = aplicarRestauracaoLevel(conta, alvoLevel);
+        const achado = clientByLogin(alvoLogin);
+        if (achado) {
+          achado.client.player.level = Math.max(achado.client.player.level || 1, r.destino);
+          wsSend(achado.socket, { tipo: 'restaurar-level', level: r.destino });
+          broadcast({ tipo: 'posicao', jogador: publicPlayer(achado.client) }, achado.socket);
+        }
+        return wsSend(socket, { tipo: 'chat', de: 'Valfenda', texto: r.mudou
+          ? `✅ ${alvoLogin} restaurado: nível ${r.atual} → ${r.destino}, com as mesmas armas/asa/armadura do save. ${achado ? 'Ele já recebeu na tela.' : 'Vale quando ele entrar de novo.'}`
+          : `${alvoLogin} já está no nível ${r.atual} (nada foi baixado).` });
+      }
       if (cmd === 'expulsar') {
         const alvo = (rest[0] || '').toLowerCase();
         for (const [s, c] of clients) if (c.login === alvo && c.role !== 'admin') { wsSend(s, { tipo: 'chat', de: 'Valfenda', texto: 'Você foi expulso pelo Administrador.' }); s.end(); }

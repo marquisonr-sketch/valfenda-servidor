@@ -9,7 +9,11 @@ outros jogadores no mesmo mundo. Ele já traz:
   Todos os outros entram como **players normais**.
 - **Presença e posição** dos jogadores em tempo real (WebSocket).
 - **Chat** de todos, com comandos do Administrador:
-  `/anuncio mensagem`, `/jogadores`, `/expulsar login`.
+  `/anuncio mensagem`, `/jogadores`, `/expulsar login` e
+  `/restaurar-level login level` (ex.: `/restaurar-level max 34` — só sobe o
+  nível de quem voltou para o 1, mantendo armas/asa/armadura do save; se a
+  conta se perdeu num reinício, ele cria de novo com o mesmo login, entra, e
+  o Administrador repete o comando).
 - **Jogo completo** em `public/index.html`: ao abrir o link e entrar com
   login/senha, o Valfenda abre conectado ao servidor.
 - **Outros jogadores no mundo**: selo de presença, **personagem 3D completo**
