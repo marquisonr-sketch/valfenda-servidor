@@ -2395,6 +2395,63 @@
     body[data-auth="out"] #menuOverlay h1 { font-size: clamp(34px, 6vw, 52px); }
   }
 
+  /* ===== INVENTÁRIO SEMPRE VISÍVEL (não esconder) =====
+     O botão 🎒 Inventário é o 3º da lateral e as regras antigas
+     escondiam justamente ele no celular (lateral fechada) e os 4
+     primeiros no MENU aberto — por isso o Marquison não achava.
+     Agora: 1º botão da lateral direita e 1º botão (topo, largura
+     inteira) do MENU aberto, no celular e no PC, na primeira tela
+     sem rolar. Party e Montarias vêm logo depois, também visíveis.
+     Só some quando ele mesmo minimiza tudo (− Info), como pediu. */
+  body:not(.hud-minimized)[data-state="fight"] .utility { z-index: 17; }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) {
+    display: flex !important;
+  }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) .util-btn {
+    display: none !important;
+  }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnInventory,
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnParty,
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnMounts {
+    display: flex !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnInventory { order: -3; }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnParty { order: -2; }
+  body:not(.hud-minimized)[data-state="fight"] .utility:not(.open) #btnMounts { order: -1; }
+  #btnInventory {
+    border-color: rgba(255,217,119,.95) !important;
+    background: linear-gradient(180deg, rgba(92,64,12,.97), rgba(48,32,6,.97)) !important;
+    box-shadow: 0 0 14px rgba(255,217,119,.35), 0 5px 12px rgba(0,0,0,.5) !important;
+  }
+  .utility.open #btnInventory {
+    display: flex !important;
+    order: -3;
+    grid-column: 1 / -1;
+    min-height: 58px;
+    font-size: 16px;
+    pointer-events: auto !important;
+  }
+  .utility.open #btnParty { order: -2; }
+  .utility.open #btnMounts,
+  .utility.open #btnSkills {
+    display: flex !important;
+    pointer-events: auto !important;
+  }
+  .utility.open #btnMounts { order: -1; }
+  /* celular deitado: lateral em fileira abaixo do minimapa,
+     sem cobrir o centro nem os botões de ataque */
+  @media (orientation: landscape) and (max-height: 500px) {
+    body.layout-celular:not(.hud-minimized)[data-state="fight"] .utility:not(.open) {
+      top: 118px; right: 8px; width: auto;
+      flex-direction: row; gap: 6px;
+    }
+    body.layout-celular .utility:not(.open) .util-btn {
+      width: 62px; min-height: 44px;
+    }
+  }
+
 </style>
 </head>
 <body data-state="menu" data-auth="out" data-admin="0">
@@ -2665,7 +2722,7 @@
             <li><b>Barras organizadas:</b> no canto de cima ficam seu <b>retrato (toque para ver a ficha e a força)</b>, HP, Mana e XP empilhados com números, sem um cobrir o outro. Embaixo ficam só a <b>barra de Poder Especial</b>, poção de vida (Q), os <b>10 poderes da sua classe</b> numerados de 1 a 10 (custo de mana e recarga visíveis) e poção de mana (R).</li>
             <li><b>NPC Buffer em cada cidade:</b> procure a <b>Buffer ✨</b> perto da loja (marcador verde sobre a cabeça) e dê <b>2 toques nela</b> (1 toque pega o alvo, o 2º fala) — ou abra <b>MENU → ✨ Buffer</b>. Ela vende <b>buffs de 10 minutos</b> no estilo dos MMORPGs clássicos: <b>P.Atk, M.Atk, HP máximo, Mana máxima e regeneração, defesa, velocidade e crítico</b>, um por um ou o <b>pacote completo</b>. Os buffs ativos aparecem com <b>ícone e tempo restante</b> embaixo das suas barras de HP/Mana (Admin recebe grátis).</li>
             <li><b>Loja de Poções de HP e Mana:</b> em <b>MENU → 🧪 Loja de Poções</b> e também <b>logo no começo da loja de cada cidade</b>, com poções <b>pequena (+70), média (+160) e grande (+320)</b> de vida e de mana, além de pacotes com desconto. As teclas <b>Q/R</b> e os botões da barra usam sozinhos o tamanho certo para a sua necessidade.</li>
-            <li><b>Inventário organizado:</b> toque em Inventário (ou tecla I) — abas <b>Tudo, Armaduras, Armas, Asas, Mochila e Montarias e Pets</b>, tudo em ordem de level com a faixa de cada item; nas abas de equipamento você vê a <b>coleção inteira do level 1 ao 100</b> e onde comprar o que falta. Toque para equipar, desequipar ou usar poções.</li>
+            <li><b>Inventário organizado:</b> toque no botão <b>🎒 Inventário</b> na lateral direita da tela (ou abra o <b>MENU</b> — é o primeiro botão, no topo; no PC, tecla I) — abas <b>Tudo, Armaduras, Armas, Asas, Mochila e Montarias e Pets</b>, tudo em ordem de level com a faixa de cada item; nas abas de equipamento você vê a <b>coleção inteira do level 1 ao 100</b> e onde comprar o que falta. Toque para equipar, desequipar ou usar poções.</li>
             <li><b>Cidades organizadas e muradas:</b> cada cidade tem <b>ruas de pedra da praça até cada portão, sempre livres</b> (aldeões fora do caminho, nada bloqueando a saída), <b>muralha de pedra com torres e portões abertos, sem guardas</b>, faixa livre ao redor e só depois as áreas de caça — <b>nenhum mob entra na cidade</b> (nem invasor, nem chefão): a muralha empurra todos para fora, sem bagunça dentro. Ninguém atravessa parede, casa, loja ou castelo: só entra pelo portão (ou voando). Se você cair, <b>só renasce na cidade</b>, com itens e missões guardados.</li>
             <li><b>Roupa e arma de dragão a cada 10 levels:</b> a roupa muda de nome, cor e forma (tabardo, gola, estandartes, cristais, halo e crista lendária no 100) e todas as armas ganham <b>escamas, chifres, garras e olho-gema brilhante</b> — o arco do arqueiro é um <b>arco recurvo de dragão</b> — com fogo e luz na cor da faixa: 10 azul, 20 verde, 30 roxo, 40 fogo, 50 dourado, 60 gelo, 70 rosa, 80 arco-íris, 90 celestial e 100 lendário.</li>
             <li><b>Lutar:</b> toque nos botões de ataque, magia e poder especial — ou use J, K, L e U no teclado.</li>
@@ -3134,7 +3191,7 @@
   <div class="utility" aria-label="Ações da aventura">
     <button type="button" class="util-btn" id="btnMounts">🐎 Montarias<small>Tigre Branco Nv 30 · escada 30–100</small></button>
     <button type="button" class="util-btn" id="btnParty" aria-label="Party com players online: enviar convite e localizar pelo nome">👥 Party<small id="partyBtnHint">enviar · localizar</small></button>
-    <button type="button" class="util-btn" id="btnInventory">Inventário<small>itens</small></button>
+    <button type="button" class="util-btn" id="btnInventory" aria-label="Abrir o inventário: armas, armadura, asa e itens">🎒 Inventário<small>armas · armadura · asa</small></button>
     <button type="button" class="util-btn" id="btnSkills">Skills<small>escolher</small></button>
     <button type="button" class="util-btn" id="btnUltimate">Poder especial<small id="ultimateHint">energia 0%</small></button>
     <button type="button" class="util-btn" id="btnBuffer">✨ Buffer<small>buffs P.Atk · M.Atk · HP · Mana</small></button>
@@ -3184,7 +3241,7 @@
     <button type="button" id="btnFlyDown" aria-label="Descer voando (segure)">▼ Descer</button>
   </div>
 
-  <div class="pc-keys" id="pcKeys" aria-hidden="true">⌨ <b>WASD</b> andar · <b>Shift</b> correr · arrastar o <b>mouse</b> gira a câmera · <b>roda</b> zoom · <b>1–0</b> poderes · <b>J/K/L</b> ataque · <b>E</b> falar · <b>H</b> minimizar</div>
+  <div class="pc-keys" id="pcKeys" aria-hidden="true">⌨ <b>WASD</b> andar · <b>Shift</b> correr · arrastar o <b>mouse</b> gira a câmera · <b>roda</b> zoom · <b>1–0</b> poderes · <b>J/K/L</b> ataque · <b>E</b> falar · <b>I</b> inventário · <b>H</b> minimizar</div>
   <div class="skillbar" aria-label="Barra de vida, mana, poções e poderes 1 a 10 da classe">
     <div class="mu-vitals">
       <div class="mu-vital hp"><span class="mu-vital-label">HP</span>
