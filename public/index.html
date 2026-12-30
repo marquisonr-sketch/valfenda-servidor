@@ -3077,7 +3077,7 @@
       <p>Respire, herói. O vale te espera.</p>
       <div class="row">
         <button type="button" class="fight-btn" id="resumeBtn">CONTINUAR</button>
-        <button type="button" class="ghost-btn" id="pauseRestartBtn">Reiniciar aventura</button>
+        <button type="button" class="ghost-btn" id="pauseRestartBtn">Continuar aventura</button>
         <button type="button" class="ghost-btn" id="btnQualityPause">⚙ Qualidade</button>
       </div>
     </div>
@@ -3087,7 +3087,7 @@
       <p id="endText"></p>
       <div class="row">
         <button type="button" class="fight-btn" id="respawnBtn">RENASCER NA CIDADE</button>
-        <button type="button" class="ghost-btn" id="againBtn">Nova aventura</button>
+        <button type="button" class="ghost-btn" id="againBtn">Continuar jogando</button>
         <button type="button" class="ghost-btn" id="changeHeroBtn">Trocar de herói</button>
       </div>
     </div>
@@ -5857,12 +5857,18 @@
     if (!currentAccount || !player || state === "menu") return;
     if (!force && performance.now() - lastAccountSave < 350) return;
     var store = loadAccounts();
+    var novoSave = saveData();
+    var saveAntigo = isAdmin ? store.adminSave
+      : (store.accounts[currentAccount.login] && store.accounts[currentAccount.login].save);
+    /* Level salvo sempre: um mundo recém-criado/reiniciado nunca apaga
+       um level maior já guardado na conta. */
+    if (saveAntigo && (saveAntigo.level | 0) > (novoSave.level | 0)) return;
     if (isAdmin) {
-      store.adminSave = saveData();
+      store.adminSave = novoSave;
     } else {
       var rec = store.accounts[currentAccount.login];
       if (!rec) return;
-      rec.save = saveData();
+      rec.save = novoSave;
       rec.updatedAt = Date.now();
     }
     storeAccounts();
@@ -8736,10 +8742,12 @@
     if (target.isFinalBoss) {
       EXP.storyDone = true;
       coins += 3000; refineStones += 5;
-      announce("MALACHAR DERROTADO — FINAL DA AVENTURA!", "Valfenda está livre! Você é a Lenda de Valfenda! +3000 moedas!", 4);
+      announce("MALACHAR DERROTADO — VOCÊ É A LENDA!", "Valfenda está livre! +3000 moedas! Seu level " + player.level + " fica salvo e você continua jogando, sem reiniciar.", 4);
       for (var j = 0; j < 10; j++) launchFirework(player.x + (Math.random() - 0.5) * 640, player.y - 160 - Math.random() * 200);
       sfx.win();
       checkStory();
+      saveAccountProgress(true);
+      if (window.ValfendaOnline && ValfendaOnline.salvar) ValfendaOnline.salvar();
     }
   }
   function expansionPlayerDown() {
@@ -11068,6 +11076,9 @@
     var store = loadAccounts();
     var saved = isAdmin ? store.adminSave
       : (store.accounts[currentAccount.login] && store.accounts[currentAccount.login].save);
+    /* Pedido do Marquison: level salvo sempre, sem reiniciar. Havendo
+       progresso na conta, qualquer botão continua de onde parou. */
+    if (newGame && saved) newGame = false;
     if (!newGame && saved && accountWorldReady) {
       /* continua de onde parou na conta conectada */
       if (isAdmin) applyAdminPowers();
@@ -11162,9 +11173,10 @@
     document.getElementById("changeHeroBtn").style.display = won ? "" : "none";
     var questsDone = QUEST_DEFS.filter(function (q) { return questState[q.id] === "claimed"; }).length;
     endText.textContent = won
-      ? player.name + " derrotou o Gigante Final e salvou o mundo, Marquison! Inimigos: " + kills + "/" + totalEnemies + " · Missões: " + questsDone + "/" + QUEST_DEFS.length + " · Moedas: " + coins + " · Tempo: " + fmtTime(elapsed) + " · Nível " + player.level + "."
+      ? player.name + " derrotou o chefe e salvou o mundo! Seu nível " + player.level + " está salvo na conta e você continua jogando, sem reiniciar. Moedas: " + coins + "."
       : "O mundo ainda precisa de você, Marquison. " + player.name + " venceu " + kills + "/" + totalEnemies + " inimigos em " + fmtTime(elapsed) + ". Renasça na cidade mais próxima e continue com seus itens e missões!";
     endOverlay.hidden = false;
+    saveAccountProgress(true);
     if (won) { sfx.win(); burst(player.x, player.y - 30, "#9df0bb", 50, 360); burst(player.x, player.y - 30, "#ffd977", 40, 300); }
     else sfx.ko();
   }
@@ -11612,8 +11624,10 @@
         }
         refreshUtility();
         if (target.type === "giant") {
-          announce("GIGANTE FINAL DERROTADO!", "Você salvou o mundo inteiro!", 2.6);
-          endPending = "victory"; endTimer = 2.6; shake = 16; sfx.roar();
+          announce("GIGANTE FINAL DERROTADO!", "Você salvou o mundo! Seu level " + player.level + " fica salvo e você continua jogando, sem reiniciar.", 3.4);
+          shake = 16; sfx.roar(); sfx.win();
+          saveAccountProgress(true);
+          if (window.ValfendaOnline && ValfendaOnline.salvar) ValfendaOnline.salvar();
         } else if (ENEMY_TYPES[target.type].boss) {
           if (!target.isEventBoss && !target.isDungeonGuardian)
             announce(target.name.toUpperCase() + " DERROTADO!", "Continue explorando: há mais chefões pelo mapa!", 2.4);
@@ -16697,11 +16711,17 @@
     }
     requestAnimationFrame(tick);
   })();
-  document.getElementById("againBtn").addEventListener("click", function () { startMatch(true); });
+  document.getElementById("againBtn").addEventListener("click", function () {
+    ensureAudio(); endOverlay.hidden = true; state = "fight"; saveAccountProgress(true);
+    announce("CONTINUA A AVENTURA!", "Level " + player.level + " salvo. Sem reiniciar!", 2.4);
+  });
   document.getElementById("respawnBtn").addEventListener("click", function () { ensureAudio(); respawnInCity(); });
   document.getElementById("changeHeroBtn").addEventListener("click", function () { ensureAudio(); sfx.ui(); showMenu(); });
-  document.getElementById("restartBtn").addEventListener("click", function () { ensureAudio(); sfx.ui(); startMatch(true); });
-  document.getElementById("pauseRestartBtn").addEventListener("click", function () { startMatch(true); });
+  document.getElementById("restartBtn").addEventListener("click", function () { ensureAudio(); sfx.ui(); startMatch(false); });
+  document.getElementById("pauseRestartBtn").addEventListener("click", function () {
+    pauseOverlay.hidden = true; state = "fight"; saveAccountProgress(true);
+    announce("CONTINUA A AVENTURA!", "Level " + player.level + " salvo. Sem reiniciar!", 2.4);
+  });
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
   document.addEventListener("visibilitychange", function () {
