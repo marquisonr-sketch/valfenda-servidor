@@ -196,6 +196,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { erro: 'Save inválido.' });
     }
     const updatedAt = Math.min(Date.now(), Math.max(0, Number(body.updatedAt) || Date.now()));
+    // Level salvo sempre: save com level menor nunca apaga o maior da conta,
+    // nem depois de vencer o chefe final / reiniciar num aparelho.
+    const levelSalvo = Number(accounts[login].save && accounts[login].save.level) || 0;
+    const levelNovo = Number(body.save.level) || 0;
+    if (levelNovo < levelSalvo) {
+      return sendJson(res, 200, { ok: true, preservado: true, level: levelSalvo, saveUpdatedAt: accounts[login].saveUpdatedAt || 0 });
+    }
     if (updatedAt >= (accounts[login].saveUpdatedAt || 0)) {
       accounts[login].save = body.save;
       accounts[login].saveUpdatedAt = updatedAt;
