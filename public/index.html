@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Valfenda: lag leve + Cidade dos Bosses Nv 100 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
@@ -2440,6 +2441,18 @@
     pointer-events: auto !important;
   }
   .utility.open #btnMounts { order: -1; }
+  .utility.open #btnSkills { order: 1; }
+  .utility.open #btnBossCity {
+    display: flex !important;
+    order: 0;
+    pointer-events: auto !important;
+    border-color: rgba(248,113,113,.9) !important;
+    background: linear-gradient(180deg, rgba(88,24,24,.97), rgba(44,10,14,.97)) !important;
+  }
+  /* LAG: filtro CSS em tela cheia custa GPU todo quadro no celular;
+     o grade 2D já dá o clima — só o Avançado manual mantém o filtro */
+  body.gfx-medium canvas#game, body.gfx-high canvas#game,
+  body.gfx-ultra canvas#game { filter: none !important; }
   /* celular deitado: lateral em fileira abaixo do minimapa,
      sem cobrir o centro nem os botões de ataque */
   @media (orientation: landscape) and (max-height: 500px) {
@@ -3193,6 +3206,7 @@
     <button type="button" class="util-btn" id="btnParty" aria-label="Party com players online: enviar convite e localizar pelo nome">👥 Party<small id="partyBtnHint">enviar · localizar</small></button>
     <button type="button" class="util-btn" id="btnInventory" aria-label="Abrir o inventário: armas, armadura, asa e itens">🎒 Inventário<small>armas · armadura · asa</small></button>
     <button type="button" class="util-btn" id="btnSkills">Skills<small>escolher</small></button>
+    <button type="button" class="util-btn" id="btnBossCity" aria-label="Viajar para a Cidade dos Bosses nível 100">👹 Cidade dos Bosses<small>Nv 100 · muito fortes</small></button>
     <button type="button" class="util-btn" id="btnUltimate">Poder especial<small id="ultimateHint">energia 0%</small></button>
     <button type="button" class="util-btn" id="btnBuffer">✨ Buffer<small>buffs P.Atk · M.Atk · HP · Mana</small></button>
     <button type="button" class="util-btn" id="btnPotionShop">🧪 Loja de Poções<small>HP e Mana · P, M e G</small></button>
@@ -3299,7 +3313,7 @@
       var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
       if (cores <= 2 || mem <= 1.5) autoBaseTier = 0;
       else if (cores <= 4 && mem <= 3) autoBaseTier = 1;
-      else if (cores >= 8 && mem >= 6) autoBaseTier = 3;
+      else if (cores >= 8 && mem >= 6) autoBaseTier = 2; /* auto no máx. Alta: Ultra só manual */
       gfxTier = autoBaseTier;
     } catch (e) { /* sem dados do aparelho: começa em Alta e adapta */ }
   })();
@@ -3428,7 +3442,7 @@
   function applyQualityMode(mode, announceIt) {
     gfxMode = GFX_TIERS.hasOwnProperty(mode) || mode === "auto" ? mode : "auto";
     gfxTimer = 0; dynResScale = 1; dynResTimer = 0;
-    applyGfxTier(gfxMode === "auto" ? Math.max(autoBaseTier, Math.min(gfxTier, 3)) : GFX_TIERS[gfxMode]);
+    applyGfxTier(gfxMode === "auto" ? Math.min(2, Math.max(Math.min(autoBaseTier, 2), Math.min(gfxTier, 2))) : GFX_TIERS[gfxMode]);
     saveQualitySettings();
     refreshQualityUI();
     if (announceIt && typeof announce === "function")
@@ -3494,9 +3508,8 @@
     H = Math.round(rh * scale);
     /* resolução nítida no celular (até 2.5x), sem redesenhar à toa quando
        nada mudou — trocar canvas.width apaga a tela e causa piscada. */
-    var dprCap = W < 560 ? (gfxTier >= 4 ? 2.0 : gfxTier === 3 ? 1.8 : gfxTier === 2 ? 1.5 : gfxTier === 1 ? 1.25 : 1)
-                             : (gfxTier >= 4 ? 2.0 : gfxTier === 3 ? 1.8 : gfxTier === 2 ? 1.5 : gfxTier === 1 ? 1.25 : 1);
-    var dpr = Math.min(window.devicePixelRatio || 1, dprCap) * (gfxTier >= 2 ? dynResScale : 1);
+    var dprCap = gfxTier >= 4 ? 1.75 : gfxTier === 3 ? 1.5 : gfxTier === 2 ? 1.25 : gfxTier === 1 ? 1.1 : 0.85;
+    var dpr = Math.min(window.devicePixelRatio || 1, dprCap) * (gfxTier >= 1 ? dynResScale : 1);
     currentDpr = dpr;
     var portraitNow = W < H;
     if (lastPortrait !== null && portraitNow !== lastPortrait &&
@@ -4876,6 +4889,84 @@
     var dx = x - ARENA_CITY.x, dy = y - ARENA_CITY.y, r = ARENA_CITY.r + (pad || 0);
     return dx * dx + dy * dy < r * r;
   }
+  /* ===== CIDADE DOS BOSSES · NÍVEL 100 =====
+     Cidade distante no sul do mapa (tem que viajar para chegar:
+     MENU → 👹 Cidade dos Bosses, Guardião do Portal ou Mapa).
+     Grandes bosses nível 100 muito fortes, arte e nomes próprios de
+     Valfenda no espírito dos chefões clássicos (imperador gigante de
+     pedra, dragões anciões, rei das sombras...). São pacíficos até
+     serem atacados, como os mobs; sem mob comum dentro do anel;
+     renascem 3 minutos depois de cair. */
+  var BOSS_CITY = { id: "bosses", name: "Cidade dos Bosses",
+    x: 5570, y: 2590, r: 310, keeper: "Sibila", keeperType: "mage",
+    keeperX: 5570 + 150, keeperY: 2590 + 235,
+    arrivalX: 5570, arrivalY: 2590 + 262,
+    plazaX: 5570, plazaY: 2590 + 262, plazaR: 170 };
+  function inBossCity(x, y, pad) {
+    var dx = x - BOSS_CITY.x, dy = y - BOSS_CITY.y, r = BOSS_CITY.r + (pad || 0);
+    return dx * dx + dy * dy < r * r;
+  }
+  /* praça segura do portão sul: chegada, Guardiã, anfitriã e
+     renascimento — boss não ataca quem está nela (e de lá não se
+     ataca boss: tem que sair para lutar) */
+  function inBossPlaza(x, y) {
+    var dx = x - BOSS_CITY.plazaX, dy = y - BOSS_CITY.plazaY;
+    return dx * dx + dy * dy < BOSS_CITY.plazaR * BOSS_CITY.plazaR;
+  }
+  var BOSS_CITY_BOSSES = [
+    { id: "baldur", type: "giant", name: "Baldur, Imperador de Pedra",
+      x: 5400, y: 2420, scale: 2.95, hpMult: 15, dmgMult: 2.3,
+      hint: "O imperador gigante de pedra despertou no trono da Cidade dos Bosses!" },
+    { id: "vulkhar", type: "lavaDragon", name: "Vulkhar, Dragão Ancião de Lava",
+      x: 5570, y: 2385, scale: 2.5, hpMult: 12, dmgMult: 2.1,
+      hint: "Vulkhar cospe lava! Desvie do fogo do dragão ancião!" },
+    { id: "glacivara", type: "frostDragon", name: "Glacivara, Dragão Ancião do Gelo",
+      x: 5748, y: 2488, scale: 2.5, hpMult: 12, dmgMult: 2.1,
+      hint: "Glacivara congela tudo ao redor com o sopro do inverno eterno!" },
+    { id: "nocthar", type: "shadowKing", name: "Nocthar, Rei das Sombras Eternas",
+      x: 5775, y: 2590, scale: 1.85, hpMult: 11, dmgMult: 2.2,
+      hint: "Nocthar, o Rei das Sombras Eternas, quer a sua alma!" },
+    { id: "ghorzan", type: "warlord", name: "Ghorzan, Senhor da Guerra Ancestral",
+      x: 5748, y: 2692, scale: 1.95, hpMult: 11, dmgMult: 2.2,
+      hint: "Ghorzan comanda as legiões ancestrais da Cidade dos Bosses!" },
+    { id: "sylvara", type: "frostQueen", name: "Sylvara, Rainha do Inverno Eterno",
+      x: 5392, y: 2692, scale: 1.8, hpMult: 10, dmgMult: 2.0,
+      hint: "Sylvara, a Rainha do Inverno Eterno, congela a cidade!" },
+    { id: "ossivor", type: "skeletonKing", name: "Ossivor, Imperador dos Mortos",
+      x: 5365, y: 2590, scale: 1.85, hpMult: 10, dmgMult: 2.0,
+      hint: "Ossivor, o Imperador dos Mortos, ergueu-se do túmulo real!" }
+  ];
+  function spawnBossCityBosses() {
+    BOSS_CITY_BOSSES.forEach(function (def) {
+      var e = makeEntity(def.type, def.x, { y: def.y, dirx: 0, diry: 1, name: def.name });
+      e.scale = def.scale;
+      scaleMobToLevel(e, 100); /* nível 100 de verdade: vida/dano/recompensa */
+      e.maxHp = Math.round(e.maxHp * def.hpMult);
+      e.hp = e.maxHp; e.displayHp = e.hp;
+      e.dmgMult = (e.dmgMult || 1) * def.dmgMult;
+      e.rewardMult = (e.rewardMult || 1) * 3; /* recompensa forte */
+      e.isBossCity = true; e.bossCityId = def.id; e.bossHint = def.hint;
+      e.homeX = def.x; e.homeY = def.y; e.respawnAt = 0;
+      e.aggroed = false; e.provoked = false; /* pacífico até ser atacado */
+      enemies.push(e);
+    });
+  }
+  /* boss da cidade renasce no lugar 3 min depois de cair (1x/s, leve) */
+  function tickBossCityRespawn() {
+    if (elapsed - (tickBossCityRespawn._at || 0) < 1) return;
+    tickBossCityRespawn._at = elapsed;
+    enemies.forEach(function (e) {
+      if (!e.isBossCity || !e.dead) return;
+      if (!e.respawnAt) { e.respawnAt = elapsed + 180; return; }
+      if (elapsed < e.respawnAt) return;
+      e.dead = false; e.deathT = 0; e.hp = e.maxHp; e.displayHp = e.hp;
+      e.x = e.homeX; e.y = e.homeY; e.vx = 0; e.vy = 0;
+      e.aggroed = false; e.provoked = false; e.enraged = false;
+      e.announced = false; e.attack = null; e.respawnAt = 0;
+      if (player && dist2(player.x, player.y, e.x, e.y) < 900)
+        floater(e.x, e.y - 90 * e.scale, "👹 " + e.name + " renasceu!", "#fca5a5", true);
+    });
+  }
   /* ===== CIDADES MURADAS, SEPARADAS DAS ÁREAS DE MOBS =====
      Cada cidade é um retângulo murado com portões abertos (sem guardas); fora da
      muralha há uma faixa livre (sem mobs nem árvores) e só depois
@@ -5001,7 +5092,7 @@
       loot: [{ name: "Minério do Trovão", kind: "ore", amount: 1, color: "#facc15", w: 4 }, { name: "Pedra de Refino", kind: "stone", amount: 1, color: "#c4b5fd", w: 3 }, { name: "Saco de moedas", kind: "coins", amount: 220, color: "#ffd977", w: 3 }] },
     { lv: [80, 92], mobs: "Orc, Cavaleiro Sombrio, Troll", drops: "Peixe das Quedas, erva das cachoeiras, Pedra de Refino", dest: [3780, 2380],
       loot: [{ name: "Peixe das Quedas", kind: "fish", amount: 1, color: "#22d3ee", w: 4 }, { name: "Erva das Cachoeiras", kind: "herb", amount: 1, color: "#4ade80", w: 3 }, { name: "Pedra de Refino", kind: "stone", amount: 1, color: "#c4b5fd", w: 3 }] },
-    { lv: [88, 100], mobs: "Cavaleiro Sombrio, Esqueleto, Senhor da Guerra Orc", drops: "Relíquia do Amanhecer (moedas), Pedra de Refino, poção de vida", dest: [5400, 2400],
+    { lv: [88, 100], mobs: "Cavaleiro Sombrio, Esqueleto, Senhor da Guerra Orc", drops: "Relíquia do Amanhecer (moedas), Pedra de Refino, poção de vida", dest: [5150, 2320],
       loot: [{ name: "Relíquia do Amanhecer", kind: "coins", amount: 320, color: "#fde68a", w: 3 }, { name: "Pedra de Refino", kind: "stone", amount: 1, color: "#c4b5fd", w: 4 }, { name: "Poção de vida", kind: "potionHp", amount: 1, color: "#f43f5e", w: 3 }] }
   ];
   function huntArea(zi) { return HUNT_AREAS[zi] || HUNT_AREAS[0]; }
@@ -5013,7 +5104,7 @@
     { name: "Forte Congelado", zone: "Montanhas de Neve", lv: [32, 44], mobs: "Lobo da Neve, Cavaleiro Sombrio", drops: "Gelo Eterno, Pedra de Refino", x: 3380, y: 980 },
     { name: "Cais Assombrado", zone: "Costa Esmeralda", lv: [34, 46], mobs: "Esqueleto, Escorpião", drops: "Concha Esmeralda, moedas", x: 3780, y: 1440 },
     { name: "Templo do Pântano", zone: "Pântano Sombrio", lv: [68, 80], mobs: "Aranha da Caverna, Cavaleiro Sombrio", drops: "Erva do Pântano, Pedra de Refino", x: 4680, y: 2160 },
-    { name: "Pico do Amanhecer", zone: "Terras do Amanhecer", lv: [90, 100], mobs: "Cavaleiro Sombrio, Esqueleto", drops: "Relíquia do Amanhecer, Pedra de Refino", x: 5820, y: 2400 }
+    { name: "Pico do Amanhecer", zone: "Terras do Amanhecer", lv: [90, 100], mobs: "Cavaleiro Sombrio, Esqueleto", drops: "Relíquia do Amanhecer, Pedra de Refino", x: 5820, y: 2180 }
   ];
   /* Vilas novas (postos seguros com moradores e Guardião do Portal) */
   var EXTRA_VILLAGES = [
@@ -5480,7 +5571,7 @@
     { kind: "fish", x: 4080, y: 300, readyAt: 0 }, { kind: "fish", x: 4320, y: 1260, readyAt: 0 },
     { kind: "fish", x: 4200, y: 2380, readyAt: 0 },
     { kind: "ore", x: 5050, y: 1720, readyAt: 0 }, { kind: "ore", x: 5750, y: 2240, readyAt: 0 },
-    { kind: "herb", x: 4050, y: 2050, readyAt: 0 }, { kind: "herb", x: 5550, y: 2450, readyAt: 0 }
+    { kind: "herb", x: 4050, y: 2050, readyAt: 0 }, { kind: "herb", x: 5150, y: 2450, readyAt: 0 }
   ];
   /* barcos: viajar pelo mar entre o Porto Azul e a Costa Esmeralda */
   var BOATS = [
@@ -5982,6 +6073,7 @@
   function onlinePlaceName(x, y) {
     if (typeof x !== "number" || typeof y !== "number") return "lugar desconhecido";
     if (inArenaCity(x, y, 0)) return "⚔️ Cidade Arena · Coliseu";
+    if (inBossCity(x, y, 0)) return "👹 Cidade dos Bosses · Nv 100";
     var cidade = inCityRect(x, y, 0);
     if (cidade) return "🏰 " + cidade.name;
     for (var i = 0; i < EXTRA_VILLAGES.length; i++) {
@@ -6059,6 +6151,9 @@
     return a;
   }
   function onlineSyncActors(dt) {
+    var osNow = performance.now();
+    if (osNow - (onlineSyncActors._at || 0) < 8) return; /* 3D+overlay chamavam 2x/quadro */
+    onlineSyncActors._at = osNow;
     Object.keys(onlineActors).forEach(function (login) {
       var a = onlineActors[login], j = onlinePlayers[login];
       if (!j) { delete onlineActors[login]; return; }
@@ -7720,6 +7815,16 @@
   }
   /* clima MU clássico: crepúsculo quente no alto, sombra fria e vinheta forte */
   function drawGrade5D() {
+    if (gfxTier <= 2) { /* leve: 2 fills em vez de 4 (era custo de GPU todo quadro) */
+      var lg = ctx.createLinearGradient(0, 0, 0, H);
+      lg.addColorStop(0, "rgba(255,205,150,0.05)");
+      lg.addColorStop(1, "rgba(6,9,24,0.42)");
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+      var lvg = ctx.createRadialGradient(W / 2, H / 2, H * 0.46, W / 2, H / 2, H * 1.02);
+      lvg.addColorStop(0, "rgba(0,0,0,0)"); lvg.addColorStop(1, "rgba(5,3,14,0.5)");
+      ctx.fillStyle = lvg; ctx.fillRect(0, 0, W, H);
+      return;
+    }
     var seasonTint = ["rgba(140,110,180,0.12)", "rgba(255,190,100,0.10)", "rgba(220,130,70,0.12)", "rgba(120,160,220,0.12)"][(EXP ? EXP.season : 0) % 4];
     var grade = ctx.createLinearGradient(0, 0, 0, H);
     grade.addColorStop(0, seasonTint);
@@ -8016,7 +8121,7 @@
     { x: 3450, y: 900, hint: "ao pé das Montanhas de Neve, a leste da vila" },
     { x: 4650, y: 350, hint: "na ponta do cais do Porto Azul" },
     { x: 3900, y: 2150, hint: "no coração do Pântano Sombrio" },
-    { x: 5650, y: 2550, hint: "nos campos dourados das Terras do Amanhecer" }
+    { x: 5200, y: 2900, hint: "nos campos dourados das Terras do Amanhecer" }
   ];
   var SKY_ISLANDS = [
     { id: "ilha1", name: "Ilha do Amanhecer", x: 5520, y: 160, r: 200, groundX: 5520, groundY: 490 },
@@ -8164,6 +8269,25 @@
     arenaHost.scale = 1.18; anchorNpc(arenaHost);
     setFacing(arenaHost, 1, 0); arenaHost.viewAngle = arenaHost.targetAngle;
     npcs.push(arenaHost);
+    /* Cidade dos Bosses: Guardiã do Portal + aviso de perigo Nv 100 */
+    var bossKeeper = makeEntity(BOSS_CITY.keeperType, BOSS_CITY.keeperX, { isNPC: true,
+      name: BOSS_CITY.keeper + " · Teletransporte", y: BOSS_CITY.keeperY,
+      speech: ["Portal da Cidade dos Bosses aberto, herói!",
+               "Volte para qualquer cidade num instante — aqui é Nv 100!",
+               "Dê 2 toques em mim para viajar!"] });
+    bossKeeper.isTeleportNpc = true; bossKeeper.cityId = "capital";
+    bossKeeper.placeName = BOSS_CITY.name; bossKeeper.scale = 1.16; anchorNpc(bossKeeper);
+    setFacing(bossKeeper, -1, 0); bossKeeper.viewAngle = bossKeeper.targetAngle;
+    npcs.push(bossKeeper);
+    var bossHost = makeEntity("paladin", BOSS_CITY.x - 150, { isNPC: true,
+      name: "Vigia Morgana", y: BOSS_CITY.y + 235,
+      speech: ["Bem-vindo à Cidade dos Bosses, herói!",
+               "Aqui moram os grandes bosses nível 100, muito fortes!",
+               "Eles são pacíficos: só revidam se você atacar primeiro.",
+               "Chame a party 👥 e boa luta! A praça do portão sul é segura: quem cair renasce aqui."] });
+    bossHost.scale = 1.18; anchorNpc(bossHost);
+    setFacing(bossHost, 1, 0); bossHost.viewAngle = bossHost.targetAngle;
+    npcs.push(bossHost);
     /* portões sem guardas: a muralha separa a cidade das áreas de caça */
     /* vilas novas: morador com falas + Guardião do Portal próprio */
     EXTRA_VILLAGES.forEach(function (vila) {
@@ -8284,6 +8408,13 @@
       var ad = Math.sqrt(adx * adx + ady * ady) || 1;
       x = ARENA_CITY.x + adx / ad * (ARENA_CITY.r + 190);
       y = ARENA_CITY.y + ady / ad * (ARENA_CITY.r + 190);
+    }
+    if (inBossCity(x, y, 60)) {
+      /* Cidade dos Bosses: só os grandes bosses Nv 100, sem mob comum */
+      var bdx = x - BOSS_CITY.x, bdy = y - BOSS_CITY.y;
+      var bd = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+      x = BOSS_CITY.x + bdx / bd * (BOSS_CITY.r + 190);
+      y = BOSS_CITY.y + bdy / bd * (BOSS_CITY.r + 190);
     }
     if (!opts.noSafeSpawn) {
       var sp = safeHostilePoint(x, y, { radius: 26 * (opts.scale || 1),
@@ -8768,6 +8899,20 @@
       } else if (flying || mounted) EXP.island = null;
     }
     /* guerra: inimigos também batem nos aliados */
+    if (inBossCity(player.x, player.y, 0)) {
+      /* caiu na Cidade dos Bosses: renasce na praça segura do portão sul */
+      player.dead = false; player.deathT = 0;
+      player.hp = player.maxHp; player.mana = maxMana();
+      player.x = BOSS_CITY.arrivalX; player.y = BOSS_CITY.arrivalY; player.vx = 0; player.vy = 0;
+      player.invulnT = 1.2; mounted = false; flying = false; flyAlt = 0;
+      enemies.forEach(function (e) {
+        if (e.isBossCity) { e.aggroed = false; e.provoked = false; e.attack = null; }
+      });
+      bringCompanions();
+      announce("VOCÊ CAIU PARA O BOSS!", "Renasceu na praça segura da Cidade dos Bosses. Cure-se, chame a party 👥 e tente de novo!", 3);
+      sfx.ko();
+      return true;
+    }
     if (EXP.war.active) {
       EXP.war.foes = EXP.war.foes.filter(function (f) { return !f.dead; });
       EXP.war.allies = EXP.war.allies.filter(function (f) { return !f.dead; });
@@ -8965,6 +9110,27 @@
       }
       uprightText("CIDADE ARENA · COLISEU", ax, ay - ARENA_POS.r * 0.82 - 58, "900 21px Cinzel, serif", "#ffe9a8");
       uprightText("PvP só com players · sem mob · teletransporte na arena", ax, ay - ARENA_POS.r * 0.82 - 34, "800 14px Rajdhani, sans-serif", "#fecaca");
+    }
+    /* cidade dos bosses: anel de pedra escura, runas vermelhas, pilares */
+    var bcx = sx(BOSS_CITY.x), bcy = sy(BOSS_CITY.y);
+    if (bcx > -560 - CULLM && bcx < W + 560 + CULLM && bcy > -560 - CULLM && bcy < H + 560 + CULLM) {
+      ell(bcx, bcy + 12, BOSS_CITY.r + 26, (BOSS_CITY.r + 26) * 0.82, "rgba(30,22,34,0.6)");
+      ell(bcx, bcy, BOSS_CITY.r, BOSS_CITY.r * 0.82, "#4a3f52");
+      ell(bcx, bcy, BOSS_CITY.r * 0.72, BOSS_CITY.r * 0.58, "#5a4a63");
+      ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.ellipse(bcx, bcy, BOSS_CITY.r * 0.88, BOSS_CITY.r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,217,119,0.9)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(bcx, bcy, BOSS_CITY.r * 0.34, BOSS_CITY.r * 0.27, 0, 0, Math.PI * 2); ctx.stroke();
+      for (var bpi2 = 0; bpi2 < 8; bpi2++) {
+        var bpa2 = bpi2 / 8 * Math.PI * 2 + Math.PI / 8;
+        var bpx = bcx + Math.cos(bpa2) * (BOSS_CITY.r + 18), bpy = bcy + Math.sin(bpa2) * (BOSS_CITY.r * 0.82 + 14);
+        rrect(bpx - 10, bpy - 58, 20, 66, 6, "#3f3548", "rgba(20,14,28,0.85)");
+        circ(bpx, bpy - 68, 9, "#f87171");
+        if (darkness() > 0.25) drawGlow(bpx, bpy - 68, 48, 0.5);
+        poly([[bpx - 11, bpy - 52], [bpx + 13, bpy - 44 + Math.sin(time * 4 + bpi2) * 2], [bpx - 11, bpy - 35]], bpi2 % 2 ? "#7f1d1d" : "#4c1d95");
+      }
+      uprightText("👹 CIDADE DOS BOSSES · NV 100", bcx, bcy - BOSS_CITY.r * 0.82 - 58, "900 21px Cinzel, serif", "#fecaca");
+      uprightText("grandes bosses muito fortes · pacíficos até serem atacados", bcx, bcy - BOSS_CITY.r * 0.82 - 34, "800 14px Rajdhani, sans-serif", "#fca5a5");
     }
     /* ilhas voadoras */
     SKY_ISLANDS.forEach(function (isl) {
@@ -9450,6 +9616,14 @@
     html += '</div><div class="adv-actions" style="margin-top:10px;">' +
       '<button type="button" class="adv-btn" data-act="exp-arena">⚔️ Ir para a Cidade Arena</button></div>' +
       '<h3 class="hunt-title">🏆 Ranking — quem matou mais</h3><div class="rank-list">' + rankingHtml() + "</div></div>";
+    /* cidade dos bosses */
+    html += '<div class="adv-section" id="adv-bosses"><h3>👹 Cidade dos Bosses · Nv 100</h3><p>' +
+      "Cidade distante no sudeste do mapa, para onde tem que <b>viajar</b>: lá moram os <b>grandes bosses nível 100 muito fortes</b> — " +
+      "<b>Baldur, o Imperador de Pedra</b>, dragões anciões de lava e gelo, o Rei das Sombras Eternas e outros. " +
+      "São <b>pacíficos até serem atacados</b>, dão recompensas fortes e renascem em 3 minutos. " +
+      "Sem mob comum na cidade; a <b>Sibila · Teletransporte</b> te traz de volta. Chame a party 👥!" +
+      '</p><div class="adv-actions">' +
+      '<button type="button" class="adv-btn" data-act="exp-bosses">👹 Viajar para a Cidade dos Bosses</button></div></div>';
     /* transformação */
     var transLeft = Math.max(0, Math.ceil(EXP.transformUntil - elapsed));
     var transCd = Math.max(0, Math.ceil(EXP.transformCdUntil - elapsed));
@@ -9609,6 +9783,7 @@
       if (!startWorldEvent(arg)) floater(player.x, player.y - 80, "Termine a arena/guerra ou saia da masmorra primeiro!", "#fda4af", true);
     }
     else if (act === "exp-arena") { closePanelToFight(); goToPvpCity(); }
+    else if (act === "exp-bosses") { closePanelToFight(); goToBossCity(); }
     else if (act === "exp-transform") { closePanelToFight(); transformPlayer(); }
     else if (act === "exp-marry") {
       if (coins < 300 || EXP.spouseName) return true;
@@ -11035,7 +11210,7 @@
     companion = makeEntity("mage", -9999, { y: -9999 });
     companion.dead = true; companion.deathT = 1;
     enemies = ENEMY_SPAWNS.filter(function (sp) {
-      return !inArenaCity(sp[1], sp[2], 130); /* Cidade Arena: sem mob */
+      return !inArenaCity(sp[1], sp[2], 130) && !inBossCity(sp[1], sp[2], 130);
     }).map(function (sp) {
       var e = makeEntity(sp[0], sp[1], { y: sp[2], dirx: 0, diry: 1 });
       /* level, vida, dano e recompensa de acordo com a faixa da área */
@@ -11043,6 +11218,7 @@
       e.isBaseSpawn = true; e.homeX = sp[1]; e.homeY = sp[2]; e.respawnAt = 0;
       return e;
     });
+    spawnBossCityBosses(); /* grandes bosses Nv 100 da Cidade dos Bosses */
     bossRef = null;
     npcs = [
       makeEntity("elf", 380, { isNPC: true, name: "Elara", y: 470, questIds: ["goblins", "coleta-ervas"],
@@ -11100,7 +11276,7 @@
       { type: "heart", x: 4200, y: 2280, amount: 60, taken: false, phase: 5.1 },
       { type: "crystal", x: 5400, y: 2280, amount: 80, taken: false, phase: 0.7 },
       { type: "heart", x: 4200, y: 2900, amount: 65, taken: false, phase: 1.7 },
-      { type: "crystal", x: 5750, y: 2400, amount: 85, taken: false, phase: 2.7 }
+      { type: "crystal", x: 5150, y: 2500, amount: 85, taken: false, phase: 2.7 }
     ];
     projectiles = []; particles = []; floaters = [];
     kills = 0; elapsed = 0; shake = 0; zoneIdx = 0;
@@ -11412,8 +11588,14 @@
     var hitAt = e.attack.type === "special" ? def.spawnAt : def.activeStart;
     return e.attack.t < hitAt ? clamp01(e.attack.t / Math.max(0.01, hitAt)) : 0;
   }
+  var targetFrameEls = null;
   function updateTargetFrame() {
-    var frame = document.getElementById("targetFrame");
+    if (!targetFrameEls) {
+      targetFrameEls = {};
+      ["targetFrame","targetName","targetState","targetHpFill","targetGhost","targetHpText","targetDistance","targetDanger"]
+        .forEach(function (id) { targetFrameEls[id] = document.getElementById(id); });
+    }
+    var frame = targetFrameEls.targetFrame;
     if (!frame) return;
     var e = validCombatTarget(combatTarget, 980) ? combatTarget : null;
     var show = !!(e && state === "fight" && player && !player.dead &&
@@ -11421,17 +11603,20 @@
        (selectedTapTarget && selectedTapTarget.ref === e)));
     frame.classList.toggle("show", show);
     if (!show) return;
+    var tfNow = performance.now();
+    if (tfNow - (updateTargetFrame._at || 0) < 90) return; /* DOM a ~11Hz, não todo quadro */
+    updateTargetFrame._at = tfNow;
     var def = ENEMY_TYPES[e.type], d = dist2(player.x, player.y, e.x, e.y);
     var wind = enemyWindup(e);
-    document.getElementById("targetName").textContent = e.name + " · Nv " + (e.level || 1);
-    document.getElementById("targetState").textContent =
+    targetFrameEls.targetName.textContent = e.name + " · Nv " + (e.level || 1);
+    targetFrameEls.targetState.textContent =
       wind > 0 ? "⚠ GOLPE VINDO" : def.boss ? "★ CHEFÃO" : e.enraged ? "ENFURECIDO" : "ALVO";
-    document.getElementById("targetHpFill").style.width = Math.round(clamp01(e.hp / e.maxHp) * 100) + "%";
-    document.getElementById("targetGhost").style.width = Math.round(clamp01(e.displayHp / e.maxHp) * 100) + "%";
-    document.getElementById("targetHpText").textContent = Math.ceil(e.hp) + " / " + e.maxHp + " HP";
-    document.getElementById("targetDistance").textContent =
+    targetFrameEls.targetHpFill.style.width = Math.round(clamp01(e.hp / e.maxHp) * 100) + "%";
+    targetFrameEls.targetGhost.style.width = Math.round(clamp01(e.displayHp / e.maxHp) * 100) + "%";
+    targetFrameEls.targetHpText.textContent = Math.ceil(e.hp) + " / " + e.maxHp + " HP";
+    targetFrameEls.targetDistance.textContent =
       (d < 150 ? "perto" : d < 420 ? "ao alcance" : "longe") + " · " + Math.max(1, Math.round(d / 12)) + "m";
-    document.getElementById("targetDanger").textContent =
+    targetFrameEls.targetDanger.textContent =
       wind > 0 ? "desvie ou defenda!" : (e.level || 1) >= player.level + 8 ? "muito acima do seu level!" :
       e.hp <= e.maxHp * 0.25 ? "quase caindo" :
       e.aggroed ? "vindo para você" : mobProvoked(e) ? "provocado" :
@@ -11567,6 +11752,10 @@
     opts = opts || {};
     if (!target || target.dead || state !== "fight" || endPending) return;
     if (target.isNPC) return; /* NPC de cidade/serviço nunca apanha */
+    if (target.isBossCity && attacker && attacker.isPlayer && inBossPlaza(attacker.x, attacker.y)) {
+      floater(attacker.x, attacker.y - 70, "Praça segura: saia dela para lutar com o boss!", "#fecaca");
+      return;
+    }
     if (target.isAlly && attacker && (attacker.isPlayer || attacker.isAlly)) return;
     /* grupo/pet/guarda não começa briga: só ajuda depois que o player
        atacar o mob primeiro (ou em batalha explícita: arena/guerra/evento) */
@@ -11694,7 +11883,16 @@
           announce("GUARDIÃO DERROTADO!", "O baú grande da masmorra está liberado!", 2.6);
         }
         refreshUtility();
-        if (target.type === "giant") {
+        if (target.isBossCity) {
+          refineStones += 3;
+          floater(target.x, target.y - 120 * target.scale, "+3 Pedras de Refino do boss Nv 100!", "#fca5a5", true);
+          announce(target.name.toUpperCase() + " DERROTADO!",
+            "Grande boss nível 100 vencido! Ele renasce na Cidade dos Bosses em 3 minutos.", 3);
+          shake = 15; sfx.roar(); sfx.win();
+          pickups.push({ type: "heart", x: target.x - 60, y: target.y + 30, amount: 80, taken: false, phase: 1, dropped: true });
+          pickups.push({ type: "crystal", x: target.x + 60, y: target.y + 30, amount: 100, taken: false, phase: 2, dropped: true });
+          saveAccountProgress(true);
+        } else if (target.type === "giant") {
           announce("GIGANTE FINAL DERROTADO!", "Você salvou o mundo! Seu level " + player.level + " fica salvo e você continua jogando, sem reiniciar.", 3.4);
           shake = 16; sfx.roar(); sfx.win();
           saveAccountProgress(true);
@@ -13643,6 +13841,14 @@
     state = "char";
     drawCharSheetPortrait();
   }
+  function goToBossCity() {
+    if (!player) return;
+    ensureAudio();
+    var warn = player.level < 90
+      ? "⚠️ PERIGO Nv 100: você está no Nv " + player.level + "! Eles são pacíficos — só revidam se você atacar primeiro. A Sibila · Teletransporte te leva de volta."
+      : "Os grandes bosses Nv 100 são pacíficos — só revidam se você atacar primeiro. Chame a party 👥! A Sibila · Teletransporte te leva de volta.";
+    travelToPoint(BOSS_CITY.arrivalX, BOSS_CITY.arrivalY, "👹 CIDADE DOS BOSSES · NV 100", warn);
+  }
   function goToPvpCity() {
     if (!player) return;
     ensureAudio();
@@ -13838,9 +14044,11 @@
       return '<span class="buff-chip' + (left < 60 ? " soon" : "") + '" style="--bc:' + d.color +
         '" title="' + escHtml(d.name + " · " + d.stat) + '">' + d.icon + "<b>" + fmtBuffTime(left) + "</b></span>";
     }).join("");
-    if (html !== buffBarCache) { buffBarCache = html; bar.innerHTML = html; }
-    var tracker = document.querySelector(".quest-tracker");
-    if (tracker) tracker.style.marginTop = bar.offsetHeight ? (bar.offsetHeight + 6) + "px" : "";
+    if (html !== buffBarCache) {
+      buffBarCache = html; bar.innerHTML = html;
+      var tracker = document.querySelector(".quest-tracker");
+      if (tracker) tracker.style.marginTop = bar.offsetHeight ? (bar.offsetHeight + 6) + "px" : "";
+    }
   }
   function buffsSave() {
     var out = {};
@@ -14124,7 +14332,9 @@
     document.getElementById("teleportTitle").textContent = npc.name.split(" · ")[0] + " · Guardião do Portal";
     document.getElementById("teleportSub").innerHTML =
       "Bem-vindo ao portal de <b>" + escHtml(npc.placeName || fromCity.name) + "</b> (" +
-      (npc.placeName === ARENA_CITY.name ? "arena de PvP só com players, sem mob" : "lugar seguro: lojas e NPCs, sem mobs") + "). " +
+      (npc.placeName === ARENA_CITY.name ? "arena de PvP só com players, sem mob"
+        : npc.placeName === BOSS_CITY.name ? "cidade dos grandes bosses nível 100 — cuidado!"
+        : "lugar seguro: lojas e NPCs, sem mobs") + "). " +
       "Escolha o destino: cidades ou áreas de caça por level, com os mobs e drops de cada uma. " +
       "Você tem <span class=\"coins\">" + coins + " moedas</span>" + (isAdmin ? " · <b>Admin viaja grátis</b>" : "") + ".";
     var cityGrid = document.getElementById("teleportCities");
@@ -14167,6 +14377,16 @@
       '<span class="price">' + (pvpCost ? pvpCost + " moedas" : "Grátis") + "</span>";
     pvpBtn.addEventListener("click", function () { if (payTeleport(pvpCost)) goToPvpCity(); });
     cityGrid.appendChild(pvpBtn);
+    var bossBtn = document.createElement("button");
+    if (npc.placeName === BOSS_CITY.name) bossBtn.style.display = "none";
+    bossBtn.type = "button"; bossBtn.className = "shop-item";
+    var bossCost = isAdmin ? 0 : 200;
+    bossBtn.disabled = coins < bossCost;
+    bossBtn.innerHTML = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fca5a5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21v-8a7 7 0 0 1 14 0v8l-3-2-2 2-2-2-2 2-2-2z"/><circle cx="9" cy="12" r="1" fill="#fca5a5"/><circle cx="15" cy="12" r="1" fill="#fca5a5"/></svg></span>' +
+      "<div><b>👹 Cidade dos Bosses · Nv 100</b><span>Viagem longa para o sudeste: grandes bosses nível 100 muito fortes · pacíficos até serem atacados · NPC de teletransporte na cidade</span></div>" +
+      '<span class="price">' + (bossCost ? bossCost + " moedas" : "Grátis") + "</span>";
+    bossBtn.addEventListener("click", function () { if (payTeleport(bossCost)) goToBossCity(); });
+    cityGrid.appendChild(bossBtn);
     var areaGrid = document.getElementById("teleportAreas");
     areaGrid.innerHTML = "";
     ZONES.forEach(function (zone, zi) {
@@ -15532,7 +15752,7 @@
       m.restore();
       m.font = "900 19px Rajdhani, sans-serif"; m.textAlign = "center"; m.textBaseline = "middle";
       m.lineWidth = 5; m.strokeStyle = "rgba(40,10,10,0.85)"; m.lineJoin = "round";
-      var bossLabel = ENEMY_TYPES[e.type].name + (e.dead ? " ✓" : "");
+      var bossLabel = (e.isBossCity ? e.name + " · Nv 100" : ENEMY_TYPES[e.type].name) + (e.dead ? " ✓" : "");
       m.strokeText(bossLabel, x, y - 34);
       m.fillStyle = e.dead ? "#bbf7d0" : "#fecaca"; m.fillText(bossLabel, x, y - 34);
     });
@@ -15655,6 +15875,13 @@
     arenaBtn.title = "Arena de PvP só com players, sem mob, com NPC de teletransporte.";
     arenaBtn.addEventListener("click", function () { goToPvpCity(); });
     grid.appendChild(arenaBtn);
+    var bossTravelBtn = document.createElement("button");
+    bossTravelBtn.type = "button";
+    bossTravelBtn.className = "travel-btn";
+    bossTravelBtn.textContent = "👹 Viajar: Cidade dos Bosses · Nv 100 (muito fortes)";
+    bossTravelBtn.title = "Cidade distante no sul com grandes bosses nível 100. Pacíficos até serem atacados.";
+    bossTravelBtn.addEventListener("click", function () { goToBossCity(); });
+    grid.appendChild(bossTravelBtn);
     document.getElementById("huntList").innerHTML = ZONES.map(function (zone, zi) {
       var area = huntArea(zi);
       return '<div class="hunt-item"><b>' + escHtml(zone.name) + ' <span class="lv">' +
@@ -15668,7 +15895,10 @@
         '<span class="drops">Drops: ' + escHtml(extra.drops) + "</span></div>";
     }).join("") + '<div class="hunt-item"><b>⚔️ Cidade Arena · Coliseu <span class="lv">· PvP só com players</span></b>' +
       "<span>Anel do coliseu nas Cachoeiras: nenhum mob entra. Toque 1 vez no player para pegar o alvo 🎯 e ataque.</span>" +
-      '<span class="drops">NPC de teletransporte: Glória (dentro da arena)</span></div>' + EXTRA_VILLAGES.map(function (vila) {
+      '<span class="drops">NPC de teletransporte: Glória (dentro da arena)</span></div>' +
+      '<div class="hunt-item"><b>👹 Cidade dos Bosses <span class="lv">· Nv 100 · muito fortes</span></b>' +
+      "<span>Cidade distante no sudeste do mapa, nas Terras do Amanhecer: Baldur, o Imperador de Pedra, dragões anciões e outros grandes bosses nível 100. Pacíficos até serem atacados; renascem em 3 min.</span>" +
+      '<span class="drops">NPC de teletransporte: Sibila (dentro da cidade) · recompensas fortes</span></div>' + EXTRA_VILLAGES.map(function (vila) {
       return '<div class="hunt-item"><b>' + escHtml(vila.name) + ' <span class="lv">· vila nova · segura</span></b>' +
         "<span>" + escHtml(vila.desc) + "</span>" +
         '<span class="drops">Guardião do Portal: ' + escHtml(vila.keeper) + "</span></div>";
@@ -16475,6 +16705,13 @@
   });
   document.getElementById("btnMounts").addEventListener("click", function () { openAdventure("montarias"); });
   document.getElementById("btnParty").addEventListener("click", function () { openMundo("grupo"); });
+  document.getElementById("btnBossCity").addEventListener("click", function () {
+    var util = document.querySelector(".utility.open");
+    if (util) util.classList.remove("open");
+    var menuBtn = document.getElementById("btnGameMenu");
+    if (menuBtn) { menuBtn.textContent = "MENU"; menuBtn.setAttribute("aria-expanded", "false"); }
+    goToBossCity();
+  });
   document.getElementById("btnPet").addEventListener("click", function () { openAdventure("pet"); });
   document.getElementById("btnAdventure").addEventListener("click", function () { openAdventure("refino"); });
   document.getElementById("btnHouse").addEventListener("click", function () { openAdventure("casa"); });
@@ -16918,6 +17155,12 @@
       var ga = gi / 10 * Math.PI * 2;
       OBSTACLES.push({ x: 2100 + Math.cos(ga) * 265, y: 2660 + Math.sin(ga) * 265, r: 32, kind: "house" });
     }
+    /* pilares da Cidade dos Bosses (deslocados: portões N/S/L/O livres) */
+    for (var bpi = 0; bpi < 8; bpi++) {
+      var bpa = bpi / 8 * Math.PI * 2 + Math.PI / 8;
+      OBSTACLES.push({ x: BOSS_CITY.x + Math.cos(bpa) * (BOSS_CITY.r + 18),
+        y: BOSS_CITY.y + Math.sin(bpa) * (BOSS_CITY.r + 18), r: 22, kind: "house" });
+    }
     /* pilares do coliseu da Cidade Arena (deslocados: portões N/S/L/O livres) */
     for (var api = 0; api < 8; api++) {
       var apa = api / 8 * Math.PI * 2 + Math.PI / 8;
@@ -16934,6 +17177,7 @@
       if (Math.abs(x - cx) < 150 || Math.abs(y - cy) < 120) continue; // caminhos livres
       if (inCityRect(x, y, CITY_WALL.buffer)) continue;
       if (inArenaCity(x, y, 90)) continue; /* anel da Cidade Arena limpo */
+      if (inBossCity(x, y, 90)) continue; /* anel da Cidade dos Bosses limpo */
       /* pista de cada portão livre: nada de árvore na saída da cidade */
       var gateLane = false;
       for (var ci2 = 0; ci2 < CITIES.length && !gateLane; ci2++) {
@@ -17571,6 +17815,17 @@
     tickCommon(f, dt);
     if (f.dead) { friction(f, dt); integrate(f, dt); return; }
     if (f.isAlly) { updateAlly(f, dt); return; }
+    if (inBossCity(f.x, f.y, 0) && !f.isBossCity) {
+      /* mob comum não fica na Cidade dos Bosses: acalma e sai do anel */
+      f.aggroed = false; f.provoked = false; f.attack = null;
+      var boutAng = Math.atan2(f.y - BOSS_CITY.y, f.x - BOSS_CITY.x);
+      var bexitX = BOSS_CITY.x + Math.cos(boutAng) * (BOSS_CITY.r + 170);
+      var bexitY = BOSS_CITY.y + Math.sin(boutAng) * (BOSS_CITY.r + 170);
+      faceToward(f, bexitX, bexitY);
+      steer(f, 240, dt, 7);
+      integrate(f, dt);
+      return;
+    }
     if (inArenaCity(f.x, f.y, 0)) {
       /* mob não fica na Cidade Arena: acalma e sai do anel */
       f.aggroed = false; f.provoked = false; f.attack = null;
@@ -17586,7 +17841,8 @@
     var prey = player;
     var dist = dist2(f.x, f.y, prey.x, prey.y);
     var speed = def.speed * 0.82 * DIFFS[diffKey].speed * (f.enraged ? 1.28 : 1) * (isNight() ? 1.14 : 1);
-    var preySafe = !!inCityRect(prey.x, prey.y, 0) || inArenaCity(prey.x, prey.y, 0);
+    var preySafe = !!inCityRect(prey.x, prey.y, 0) || inArenaCity(prey.x, prey.y, 0) ||
+      (!!f.isBossCity && inBossPlaza(prey.x, prey.y));
     /* dentro da muralha ou da Cidade Arena: seguro de qualquer mob
        (na arena quem luta é player contra player) */
     var canAggro = mobProvoked(f); /* pacífico até o player atacar primeiro */
@@ -17610,7 +17866,8 @@
           frostDragon: "Glaciar congela tudo ao redor!",
           shadowKing: "O Rei das Sombras quer o trono de Valfenda!"
         };
-        announce(def.name.toUpperCase() + "!", bossHints[f.type] || "Derrote o chefão!", 2.1);
+        announce((f.isBossCity ? f.name : def.name).toUpperCase() + "!",
+          f.bossHint || bossHints[f.type] || "Derrote o chefão!", 2.1);
         sfx.roar(); shake = Math.max(shake, 9);
       }
       f.aggroed = true;
@@ -17646,7 +17903,7 @@
           }
         }
       } else if (f.lungeT <= 0) friction(f, dt);
-    } else if (dist2(f.x, f.y, f.homeX, f.homeY) > 170 && f.hitstun <= 0 && !f.attack) {
+    } else if (dist2(f.x, f.y, f.homeX, f.homeY) > (f.isBossCity ? 90 : 170) && f.hitstun <= 0 && !f.attack) {
       faceToward(f, f.homeX, f.homeY);
       steer(f, speed * 0.62, dt, 6);
       if (f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + dt * 6);
@@ -17654,10 +17911,11 @@
       f.aiTimer -= dt;
       if (f.aiTimer <= 0) {
         f.aiTimer = 1.6 + Math.random() * 2.4;
-        var ang = Math.random() * Math.PI * 2, rad = Math.random() * 130;
+        var ang = Math.random() * Math.PI * 2, rad = Math.random() * (f.isBossCity ? 42 : 130);
         f.wanderTx = f.homeX + Math.cos(ang) * rad;
         f.wanderTy = f.homeY + Math.sin(ang) * rad * 0.7;
-        if (inCityRect(f.wanderTx, f.wanderTy, 30) || inArenaCity(f.wanderTx, f.wanderTy, 60)) { f.wanderTx = f.homeX; f.wanderTy = f.homeY; }
+        if (inCityRect(f.wanderTx, f.wanderTy, 30) || inArenaCity(f.wanderTx, f.wanderTy, 60) ||
+            (inBossCity(f.wanderTx, f.wanderTy, 60) && !f.isBossCity)) { f.wanderTx = f.homeX; f.wanderTy = f.homeY; }
       }
       if (dist2(f.x, f.y, f.wanderTx, f.wanderTy) > 16 && f.hitstun <= 0 && !f.attack) {
         faceToward(f, f.wanderTx, f.wanderTy);
@@ -17738,7 +17996,7 @@
         projectiles.splice(i, 1);
         continue;
       }
-      if (Math.random() < 0.8) {
+      if (Math.random() < dt * 22) { /* rastro por tempo, não por quadro */
         particles.push({
           x: p.x, y: p.y, vx: -p.vx * 0.05, vy: -p.vy * 0.05,
           life: 0.3, t: 0, size: 2.6,
@@ -17848,7 +18106,7 @@
         life: 2.6, t: 0, size: 1.8 + Math.random() * 2.6, color: amb, grav: 0, spark: Math.random() < 0.4
       });
     }
-    var partCap = gfxTier >= 4 ? 1080 : gfxTier === 3 ? 760 : gfxTier === 2 ? 520 : gfxTier === 1 ? 360 : 240;
+    var partCap = gfxTier >= 4 ? 1080 : gfxTier === 3 ? 560 : gfxTier === 2 ? 380 : gfxTier === 1 ? 260 : 180;
     if (particles.length > partCap) particles.splice(0, particles.length - partCap);
     updateMusic();
     updateNatureSounds();
@@ -17923,23 +18181,28 @@
     if (state === "fight") { updateExtras(dt); updateExpansion(dt); novTick(dt); }
     /* quem está longe do herói atualiza em ritmo menor (4x/s, com o
        tempo acumulado): mesmo comportamento, bem menos CPU no celular */
-    npcs.forEach(function (n) {
+    npcs.forEach(function (n, ni) {
       var ndx = n.x - player.x, ndy = n.y - player.y;
       if (ndx * ndx + ndy * ndy > 1500 * 1500 && !n.isAdminGuard && !n.isSpouse && !n.isChild) {
-        n._farT = (n._farT || 0) + dt;
+        if (n._farT == null) n._farT = (ni % 15) / 60; /* fase espalhada: sem pico junto */
+        n._farT += dt;
         if (n._farT < 0.25) return;
         updateNPC(n, n._farT); n._farT = 0;
       } else updateNPC(n, dt);
     });
-    enemies.forEach(function (e) {
+    enemies.forEach(function (e, ei) {
       var edx = e.x - player.x, edy = e.y - player.y;
       if (edx * edx + edy * edy > 1500 * 1500 && !e.aggroed && !e.isAlly && !e.isDungeon &&
           !(ENEMY_TYPES[e.type] && ENEMY_TYPES[e.type].boss)) {
-        e._farT = (e._farT || 0) + dt;
+        if (e._farT == null) e._farT = (ei % 15) / 60;
+        e._farT += dt;
         if (e._farT < 0.25) return;
         updateEnemy(e, e._farT); e._farT = 0;
       } else updateEnemy(e, dt);
     });
+    tickBossCityRespawn();
+    update._filterT = (update._filterT || 0) - dt;
+    if (update._filterT <= 0) { update._filterT = 0.5;
     enemies = enemies.filter(function (e) {
       if (!e.dead || e.deathT < 1 || ENEMY_TYPES[e.type].boss) return true;
       if (!e.isBaseSpawn) return false;
@@ -17951,6 +18214,7 @@
       e.aggroed = false; e.provoked = false; e.attack = null; e.hitstun = 0; e.respawnAt = 0;
       return true;
     });
+    }
     separateEntities();
     if (player) collideWorld(player);
     updateProjectiles(dt);
@@ -25348,6 +25612,46 @@
       arena.add(kGlow); G3.flames.push(kGlow);
       G3.worldGroup.add(arena);
     })();
+    /* Cidade dos Bosses Nv 100: anel de pedra escura, pilares com
+       chamas vermelhas e portal roxo — poucos meshes, sem sombra */
+    (function buildBossCity() {
+      var grp = new THREE.Group();
+      grp.position.set(g3x(BOSS_CITY.x), 0, g3z(BOSS_CITY.y));
+      var R = BOSS_CITY.r * S;
+      var ground = g3Cyl(grp, R, R, 0.16, g3Mat("#4a3f52", 0.98, 0, "stone"), 0, 0.08, 0, 0, 0, 40);
+      ground.castShadow = false;
+      var inner = g3Cyl(grp, R * 0.72, R * 0.72, 0.2, g3Mat("#5a4a63", 0.98, 0, "stone"), 0, 0.1, 0, 0, 0, 36);
+      inner.castShadow = false;
+      var ringRed = g3Add(grp, new THREE.TorusGeometry(R * 0.88, 0.14, 8, 48),
+        g3Mat("#dc2626", 0.7, 0.1, "leather", "#dc2626", 0.35), 0, 0.22, 0, Math.PI / 2);
+      ringRed.castShadow = false;
+      var ringGold = g3Add(grp, new THREE.TorusGeometry(R * 0.34, 0.1, 8, 40),
+        g3Mat("#ffd977", 0.35, 0.8, "metal", "#ffd977", 0.35), 0, 0.24, 0, Math.PI / 2);
+      ringGold.castShadow = false;
+      for (var pi = 0; pi < 8; pi++) {
+        var pa = pi / 8 * Math.PI * 2 + Math.PI / 8;
+        var px = Math.cos(pa) * (R + 0.8), pz = Math.sin(pa) * (R + 0.8);
+        var pillar = g3Cyl(grp, 0.5, 0.65, 5.6, g3Mat("#3f3548", 0.92, 0, "stone"), px, 2.8, pz, 0, 0, 12);
+        pillar.castShadow = false;
+        var cap = g3Box(grp, 1.5, 0.5, 1.5, g3Mat("#55465f", 0.9, 0, "stone"), px, 5.85, pz, -pa);
+        cap.castShadow = false;
+        var flame = g3Glow("#f87171", 3.6, 0.6);
+        flame.position.set(px, 6.6, pz);
+        grp.add(flame); G3.flames.push(flame);
+        var banner = g3Box(grp, 1.5, 2.2, 0.08,
+          g3Mat(pi % 2 ? "#7f1d1d" : "#4c1d95", 0.9, 0, "leather"),
+          px * 0.94, 4.1, pz * 0.94, -pa + Math.PI / 2);
+        banner.castShadow = false;
+      }
+      var kx = (BOSS_CITY.keeperX - BOSS_CITY.x) * S, kz = (BOSS_CITY.keeperY - BOSS_CITY.y) * S;
+      var arch = g3Add(grp, new THREE.TorusGeometry(2.1, 0.3, 10, 28),
+        g3Mat("#7c3aed", 0.35, 0.6, "metal", "#a78bfa", 0.7), kx + 1.6, 2.4, kz);
+      arch.rotation.y = Math.PI / 2; arch.castShadow = false;
+      var kGlow = g3Glow("#a78bfa", 6, 0.55);
+      kGlow.position.set(kx + 1.6, 2.6, kz);
+      grp.add(kGlow); G3.flames.push(kGlow);
+      G3.worldGroup.add(grp);
+    })();
     /* águas: lago, mares e lago das cachoeiras + pontes e cais */
     g3Water(3060, 360, 440, 255);
     g3Water(4200, 150, 540, 150);
@@ -28706,6 +29010,7 @@
     }
     if (f.dead) model.body.position.y = Math.sin(Math.min(1, f.deathT || 0) * Math.PI * 0.5) * 0.22;
     var flash = f.flash > 0;
+    if (model._flashWas !== flash) { model._flashWas = flash;
     model.mats.forEach(function (m) {
       if (m.emissive) {
         if (flash) { m.emissive.set("#ffffff"); m.emissiveIntensity = 0.85; }
@@ -28715,6 +29020,7 @@
         }
       }
     });
+    }
     if (model.kind === "humanoid") {
       var swing = Math.sin(phase) * 0.78 * blend;
       var atkP = -1, casting = false;
@@ -29069,7 +29375,7 @@
     }
     var rect = G3._rect;
     var tierCap = state === "menu" ? 1.1 : gfxTier >= 4 ? 1.75 : gfxTier === 3 ? 1.5 : gfxTier === 2 ? 1.25 : gfxTier === 1 ? 1.1 : 0.85;
-    var pr = Math.min(2.45, Math.min(window.devicePixelRatio || 1, tierCap) * (gfxTier >= 2 ? dynResScale : 1));
+    var pr = Math.min(2.45, Math.min(window.devicePixelRatio || 1, tierCap) * (gfxTier >= 1 ? dynResScale : 1));
     if (G3.software) pr = Math.min(pr, 0.6); /* sem GPU: leve, sem travar */
     var key = Math.round(rect.width) + "x" + Math.round(rect.height) + "@" + pr.toFixed(2) + "|" + gfxTier + "|" + (state === "menu" ? "m" : "g");
     if (G3.sizeKey === key) return;
@@ -29288,7 +29594,7 @@
         G3.lamp.position.set(g3x(player.x), 3.1 + flyAlt * 3.4, g3z(player.y));
         G3.lamp.intensity = inDungeon ? 14 : darkness() * 26;
       }
-      if (gfxTier >= 1 && (state !== "menu" ? G3.frame % 3 === 0 : G3.frame % 12 === 0))
+      if (gfxTier >= 1 && (state !== "menu" ? G3.frame % (gfxTier >= 3 ? 3 : 6) === 0 : G3.frame % 12 === 0))
         G3.renderer.shadowMap.needsUpdate = true;
       G3.renderer.render(G3.scene, G3.camera);
       return true;
@@ -29623,8 +29929,9 @@
       ctx.fillText(fl.text, pp.x, pp.y);
       ctx.restore();
     });
-    npcs.forEach(function (f) { if (dist2(player.x, player.y, f.x, f.y) < 1450) drawNameplate(f); });
-    enemies.forEach(function (f) { if (dist2(player.x, player.y, f.x, f.y) < 1450) drawNameplate(f); });
+    var plateR = gfxTier >= 3 ? 1250 : gfxTier === 2 ? 1050 : gfxTier === 1 ? 900 : 750;
+    npcs.forEach(function (f) { if (dist2(player.x, player.y, f.x, f.y) < plateR) drawNameplate(f); });
+    enemies.forEach(function (f) { if (dist2(player.x, player.y, f.x, f.y) < plateR) drawNameplate(f); });
     if (state !== "menu") drawNameplate(player);
     drawOffscreenTargetArrow();
     drawKingCrown();
@@ -30103,6 +30410,11 @@
     m.beginPath(); m.arc(X(4200), Y(2200), 8, 0, Math.PI * 2); m.fill(); m.stroke();
     m.fillStyle = "#fff"; m.font = "900 10px Rajdhani, sans-serif"; m.textAlign = "center"; m.textBaseline = "middle";
     m.fillText("⚔", X(4200), Y(2200) + 0.5);
+      /* cidade dos bosses */
+      m.fillStyle = "#7f1d1d";
+      m.beginPath(); m.arc(X(BOSS_CITY.x), Y(BOSS_CITY.y), 9, 0, Math.PI * 2); m.fill(); m.stroke();
+      m.fillStyle = "#fecaca"; m.font = "900 11px Rajdhani, sans-serif";
+      m.fillText("👹", X(BOSS_CITY.x), Y(BOSS_CITY.y) + 0.5);
     if (guideTarget) { /* objetivo do guia: losango dourado pulsante */
       var gx3 = X(guideTarget.x), gy3 = Y(guideTarget.y), gp = 8 + Math.sin(time * 5) * 2;
       m.fillStyle = "#ffd977"; m.strokeStyle = "#7c2d12"; m.lineWidth = 2;
@@ -30498,11 +30810,12 @@
         /* Automática pelo tempo real de desenho: recua rápido se pesar,
            sobe um nível por vez só com folga de sobra (histerese larga:
            não oscila no meio da luta) e pode chegar ao ✦ Avançado. */
-        var wantTier = Math.min(gfxTier, 3);
-        if (gfxWorkEma > 26 && gfxTimer > 0.35) wantTier = Math.max(0, gfxTier - 2);
-        else if (gfxWorkEma > 16.5 && gfxTimer > 0.5) wantTier = Math.max(0, gfxTier - 1);
-        else if (gfxTier < 3 && gfxTimer > 5 && !G3.software &&
-                 gfxWorkEma < (gfxTier === 0 ? 13 : gfxTier === 1 ? 11 : 9))
+        var wantTier = Math.min(gfxTier, 2);
+        if (gfxWorkEma > 22 && gfxTimer > 0.25) wantTier = Math.max(0, gfxTier - 2);
+        else if (gfxWorkEma > 14.5 && gfxTimer > 0.35) wantTier = Math.max(0, gfxTier - 1);
+        else if (gfxEma > 24 && gfxTimer > 0.8) wantTier = Math.max(0, gfxTier - 1); /* GPU lenta: dt real manda */
+        else if (gfxTier < 2 && gfxTimer > 6 && !G3.software && gfxEma < 18 &&
+                 gfxWorkEma < (gfxTier === 0 ? 11 : 9))
           wantTier = gfxTier + 1;
         if (wantTier !== gfxTier) { gfxTimer = 0; applyGfxTier(wantTier); }
       }
@@ -30531,7 +30844,7 @@
       }
     }
     /* subpassos: a física e o giro ficam estáveis mesmo se um quadro atrasar */
-    var steps = dtRaw > 0.04 ? 1 : Math.min(2, Math.max(1, Math.ceil(dt / 0.0167))); /* atrasou: 1 passo, sem espiral de travamento */
+    var steps = dtRaw > 0.02 ? 1 : Math.min(2, Math.max(1, Math.ceil(dt / 0.0167))); /* atrasou: 1 passo, sem espiral de travamento */
     try {
       for (var si = 0; si < steps; si++) update(dt / steps);
       if (currentAccount && state !== "menu" && state !== "end" && now - lastAccountSave > 12000)
@@ -30557,21 +30870,21 @@
        resolução dinâmica: mantém os efeitos e o jogo liso, sem travar */
     var workMs = Math.min(60, performance.now() - workT0);
     gfxWorkEma = gfxWorkEma * 0.88 + workMs * 0.12;
-    if (gfxTier >= 2 && state === "fight") {
+    if (gfxTier >= 1 && state === "fight") {
       /* resolução adaptativa no manual E no automático: se o quadro
          pesa, recua um pouco a resolução antes de perder efeitos;
          se sobra fôlego, volta à nitidez máxima — sem travar */
       dynResTimer += Math.min(0.1, dtRaw);
-      if (dynResTimer > 0.8) {
+      if (dynResTimer > 0.4) {
         dynResTimer = 0;
         var nextScale = dynResScale;
         var maxScale = gfxMode === "auto" ? 1 : 1.14;
-        if (gfxWorkEma > 17 && dynResScale > 0.72) nextScale = Math.max(0.72, dynResScale - 0.08);
-        else if (gfxWorkEma < 8 && dynResScale < maxScale) nextScale = Math.min(maxScale, dynResScale + 0.04);
-        else if (gfxWorkEma < 11.5 && dynResScale < 1) nextScale = Math.min(1, dynResScale + 0.06);
+        if ((gfxWorkEma > 15 || gfxEma > 21) && dynResScale > 0.6) nextScale = Math.max(0.6, dynResScale - 0.13);
+        else if (gfxWorkEma < 8 && gfxEma < 17.5 && dynResScale < maxScale) nextScale = Math.min(maxScale, dynResScale + 0.04);
+        else if (gfxWorkEma < 11.5 && dynResScale < 1) nextScale = Math.min(1, dynResScale + 0.05);
         if (nextScale !== dynResScale) { dynResScale = nextScale; lastFitKey = ""; fitCanvas(); }
       }
-    } else if (gfxTier < 2 && dynResScale !== 1) { dynResScale = 1; lastFitKey = ""; fitCanvas(); }
+    } else if (gfxTier < 1 && dynResScale !== 1) { dynResScale = 1; lastFitKey = ""; fitCanvas(); }
   }
   requestAnimationFrame(frame);
 })();
